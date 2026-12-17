@@ -1,12 +1,10 @@
 # Compila Nastro per Windows e allega installer + zip portatile alla release
-# quando si pubblica una release su GitHub (o si crea un tag "v*").
+# quando si pubblica una release su GitHub (Releases -> Draft a new release).
 name: Release Windows
 
 on:
   release:
     types: [published]
-  push:
-    tags: ['v*']
   workflow_dispatch:
 
 permissions:
@@ -28,10 +26,10 @@ jobs:
       - run: npm run pack:examples
       - run: npx electron-builder --win nsis zip --x64 --publish never
       - name: Pubblica la release
-        if: github.event_name == 'release' || startsWith(github.ref, 'refs/tags/')
+        if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.event.release.tag_name || github.ref_name }}
+          tag_name: ${{ github.event.release.tag_name }}
           files: |
             release/*.exe
             release/*.zip
