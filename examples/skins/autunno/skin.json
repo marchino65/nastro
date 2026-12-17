@@ -1,0 +1,29 @@
+{
+  "id": "autunno",
+  "name": "Foglie d'Autunno",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#6b3a1e",
+    "panelEdge": "#2b160a",
+    "text": "#ffe9cf",
+    "textDim": "#d4a77c",
+    "lcdBg": "#1f1208",
+    "lcdText": "#ffb347",
+    "accent": "#e8590c",
+    "accent2": "#ffd43b",
+    "button": "#8a4d27",
+    "buttonText": "#ffe9cf",
+    "playlistBg": "#21140a",
+    "playlistText": "#f5c48a",
+    "playlistSelected": "#7a3412",
+    "vizBar": "#ffa94d",
+    "vizPeak": "#e8590c",
+    "vizBg": "#140b05"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

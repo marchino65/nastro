@@ -1,0 +1,30 @@
+{
+  "id": "candy-cane",
+  "name": "Bastoncino di Zucchero",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#f4f1ee",
+    "panelEdge": "#8c1c24",
+    "text": "#5a0f14",
+    "textDim": "#a3555a",
+    "lcdBg": "#3b0c10",
+    "lcdText": "#ffffff",
+    "accent": "#d7263d",
+    "accent2": "#2e8b57",
+    "button": "#e9e2dc",
+    "buttonText": "#8c1c24",
+    "playlistBg": "#fff8f4",
+    "playlistText": "#8c1c24",
+    "playlistSelected": "#f6c9cd",
+    "vizBar": "#d7263d",
+    "vizPeak": "#2e8b57",
+    "vizBg": "#2a080b"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

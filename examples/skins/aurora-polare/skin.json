@@ -1,0 +1,29 @@
+{
+  "id": "aurora-polare",
+  "name": "Aurora Polare",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "mono",
+  "colors": {
+    "panel": "#1c2340",
+    "panelEdge": "#0a0e1f",
+    "text": "#e4e9ff",
+    "textDim": "#8792c4",
+    "lcdBg": "#050a18",
+    "lcdText": "#7cf5c8",
+    "accent": "#b47cff",
+    "accent2": "#7cf5c8",
+    "button": "#2a3360",
+    "buttonText": "#e4e9ff",
+    "playlistBg": "#080d22",
+    "playlistText": "#a9c4ff",
+    "playlistSelected": "#3b2f6e",
+    "vizBar": "#7cf5c8",
+    "vizPeak": "#b47cff",
+    "vizBg": "#040817"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

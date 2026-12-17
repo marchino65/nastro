@@ -1,0 +1,29 @@
+{
+  "id": "pc-beige",
+  "name": "PC Beige '95",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#d4cfc2",
+    "panelEdge": "#6e6a60",
+    "text": "#1e1e1e",
+    "textDim": "#5c5a54",
+    "lcdBg": "#1c2b1c",
+    "lcdText": "#9cff8a",
+    "accent": "#000080",
+    "accent2": "#008080",
+    "button": "#c0bcb0",
+    "buttonText": "#000000",
+    "playlistBg": "#ffffff",
+    "playlistText": "#000000",
+    "playlistSelected": "#000080",
+    "vizBar": "#008080",
+    "vizPeak": "#000080",
+    "vizBg": "#101810"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

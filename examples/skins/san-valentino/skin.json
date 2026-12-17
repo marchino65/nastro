@@ -1,0 +1,30 @@
+{
+  "id": "san-valentino",
+  "name": "San Valentino",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#ffd1dc",
+    "panelEdge": "#b0305a",
+    "text": "#6b0f2e",
+    "textDim": "#b0577a",
+    "lcdBg": "#3d0718",
+    "lcdText": "#ffc2d4",
+    "accent": "#e0245e",
+    "accent2": "#ff7aa2",
+    "button": "#ffb3c6",
+    "buttonText": "#6b0f2e",
+    "playlistBg": "#fff0f4",
+    "playlistText": "#8f1640",
+    "playlistSelected": "#ffc2d4",
+    "vizBar": "#ff4d7e",
+    "vizPeak": "#ffd700",
+    "vizBg": "#2a0410"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

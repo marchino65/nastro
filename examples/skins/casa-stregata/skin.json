@@ -1,0 +1,29 @@
+{
+  "id": "casa-stregata",
+  "name": "Casa Stregata",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#2b2f2a",
+    "panelEdge": "#0b0d0b",
+    "text": "#d6e6d0",
+    "textDim": "#7f9a7a",
+    "lcdBg": "#071009",
+    "lcdText": "#7dff9a",
+    "accent": "#8a5cff",
+    "accent2": "#7dff9a",
+    "button": "#3a4039",
+    "buttonText": "#d6e6d0",
+    "playlistBg": "#0a110b",
+    "playlistText": "#a6f5b4",
+    "playlistSelected": "#352a52",
+    "vizBar": "#7dff9a",
+    "vizPeak": "#8a5cff",
+    "vizBg": "#050a06"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

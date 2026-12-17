@@ -1,0 +1,30 @@
+{
+  "id": "tricolore",
+  "name": "Tricolore",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#f4f5f0",
+    "panelEdge": "#1d5c2e",
+    "text": "#1b1b1b",
+    "textDim": "#5b5b5b",
+    "lcdBg": "#0f2414",
+    "lcdText": "#ffffff",
+    "accent": "#009246",
+    "accent2": "#ce2b37",
+    "button": "#e5e6e0",
+    "buttonText": "#1b1b1b",
+    "playlistBg": "#ffffff",
+    "playlistText": "#1b1b1b",
+    "playlistSelected": "#d7f0de",
+    "vizBar": "#009246",
+    "vizPeak": "#ce2b37",
+    "vizBg": "#0b1a0f"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

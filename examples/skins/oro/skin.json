@@ -1,0 +1,29 @@
+{
+  "id": "oro",
+  "name": "Oro e Velluto",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#1a1611",
+    "panelEdge": "#000000",
+    "text": "#f5e6c4",
+    "textDim": "#a8946a",
+    "lcdBg": "#0d0b07",
+    "lcdText": "#e8c26b",
+    "accent": "#d4af37",
+    "accent2": "#f5e6c4",
+    "button": "#2c251b",
+    "buttonText": "#e8c26b",
+    "playlistBg": "#0f0d09",
+    "playlistText": "#e8c26b",
+    "playlistSelected": "#3d3220",
+    "vizBar": "#d4af37",
+    "vizPeak": "#fff1c1",
+    "vizBg": "#080604"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

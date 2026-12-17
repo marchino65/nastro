@@ -1,0 +1,30 @@
+{
+  "id": "synthwave",
+  "name": "Synthwave 1986",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "mono",
+  "colors": {
+    "panel": "#24113f",
+    "panelEdge": "#0b0418",
+    "text": "#ffe1ff",
+    "textDim": "#b48fd6",
+    "lcdBg": "#12051f",
+    "lcdText": "#ff4fd8",
+    "accent": "#ff4fd8",
+    "accent2": "#33f0ff",
+    "button": "#3b1d63",
+    "buttonText": "#ffe1ff",
+    "playlistBg": "#14062a",
+    "playlistText": "#7af6ff",
+    "playlistSelected": "#5a1a6e",
+    "vizBar": "#33f0ff",
+    "vizPeak": "#ff4fd8",
+    "vizBg": "#0b0215"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

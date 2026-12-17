@@ -1,0 +1,29 @@
+{
+  "id": "bubblegum",
+  "name": "Gomma da Masticare",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#ffb8e1",
+    "panelEdge": "#d6338a",
+    "text": "#5c0b38",
+    "textDim": "#a34a7e",
+    "lcdBg": "#3a0524",
+    "lcdText": "#ffe6f5",
+    "accent": "#ff3fa4",
+    "accent2": "#5ce1e6",
+    "button": "#ff9fd4",
+    "buttonText": "#5c0b38",
+    "playlistBg": "#fff0f8",
+    "playlistText": "#8a1556",
+    "playlistSelected": "#ffd1ec",
+    "vizBar": "#ff3fa4",
+    "vizPeak": "#5ce1e6",
+    "vizBg": "#2a031a"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

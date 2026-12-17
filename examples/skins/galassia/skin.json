@@ -1,0 +1,29 @@
+{
+  "id": "galassia",
+  "name": "Galassia",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#140f2e",
+    "panelEdge": "#05030f",
+    "text": "#e9e4ff",
+    "textDim": "#8d84c2",
+    "lcdBg": "#07041a",
+    "lcdText": "#c7b8ff",
+    "accent": "#9d7bff",
+    "accent2": "#ff9ef5",
+    "button": "#251c52",
+    "buttonText": "#e9e4ff",
+    "playlistBg": "#0a0720",
+    "playlistText": "#c7b8ff",
+    "playlistSelected": "#33246e",
+    "vizBar": "#9d7bff",
+    "vizPeak": "#ff9ef5",
+    "vizBg": "#040211"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

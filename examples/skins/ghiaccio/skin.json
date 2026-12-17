@@ -1,0 +1,29 @@
+{
+  "id": "ghiaccio",
+  "name": "Ghiaccio Eterno",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "mono",
+  "colors": {
+    "panel": "#bfe3f2",
+    "panelEdge": "#4f8aa6",
+    "text": "#0e3445",
+    "textDim": "#4f7c90",
+    "lcdBg": "#062533",
+    "lcdText": "#7ff3ff",
+    "accent": "#0aa5d6",
+    "accent2": "#0e3445",
+    "button": "#a5d4e8",
+    "buttonText": "#0e3445",
+    "playlistBg": "#e9f8ff",
+    "playlistText": "#0e3445",
+    "playlistSelected": "#9fdcf2",
+    "vizBar": "#33d6ff",
+    "vizPeak": "#ffffff",
+    "vizBg": "#041a24"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

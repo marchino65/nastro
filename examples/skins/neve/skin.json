@@ -1,0 +1,30 @@
+{
+  "id": "neve",
+  "name": "Notte di Neve",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#2c4a6e",
+    "panelEdge": "#0f1d33",
+    "text": "#eef6ff",
+    "textDim": "#9fb8d6",
+    "lcdBg": "#0b1626",
+    "lcdText": "#cfe8ff",
+    "accent": "#ffffff",
+    "accent2": "#8fd3ff",
+    "button": "#3c5f88",
+    "buttonText": "#eef6ff",
+    "playlistBg": "#0d1b2e",
+    "playlistText": "#d8ecff",
+    "playlistSelected": "#35587f",
+    "vizBar": "#cfe8ff",
+    "vizPeak": "#ffffff",
+    "vizBg": "#08111e"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

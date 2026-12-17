@@ -1,0 +1,29 @@
+{
+  "id": "pasqua",
+  "name": "Pasqua in Pastello",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#e8f6e0",
+    "panelEdge": "#7fae6a",
+    "text": "#3c5a2e",
+    "textDim": "#86a378",
+    "lcdBg": "#2e3d2a",
+    "lcdText": "#fff6a8",
+    "accent": "#f28dc2",
+    "accent2": "#8ec8ff",
+    "button": "#d4ecc7",
+    "buttonText": "#3c5a2e",
+    "playlistBg": "#fbfff7",
+    "playlistText": "#4c6b3c",
+    "playlistSelected": "#f9d6ea",
+    "vizBar": "#b28dff",
+    "vizPeak": "#f28dc2",
+    "vizBg": "#25321f"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

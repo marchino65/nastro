@@ -1,0 +1,29 @@
+{
+  "id": "vaporwave",
+  "name": "Vaporwave",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#8ee3ef",
+    "panelEdge": "#ff71ce",
+    "text": "#3a1f5d",
+    "textDim": "#6b5590",
+    "lcdBg": "#2a1442",
+    "lcdText": "#fffb96",
+    "accent": "#ff71ce",
+    "accent2": "#01cdfe",
+    "button": "#b967ff",
+    "buttonText": "#ffffff",
+    "playlistBg": "#f3e8ff",
+    "playlistText": "#5b2a86",
+    "playlistSelected": "#ffb3e6",
+    "vizBar": "#01cdfe",
+    "vizPeak": "#ff71ce",
+    "vizBg": "#1b0b2e"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

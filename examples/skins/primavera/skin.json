@@ -1,0 +1,29 @@
+{
+  "id": "primavera",
+  "name": "Primavera in Fiore",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#cdeccf",
+    "panelEdge": "#4f8d55",
+    "text": "#1f4a24",
+    "textDim": "#5f8f63",
+    "lcdBg": "#173019",
+    "lcdText": "#eaffc4",
+    "accent": "#ff7eb6",
+    "accent2": "#ffd166",
+    "button": "#b4e0b8",
+    "buttonText": "#1f4a24",
+    "playlistBg": "#f4fff4",
+    "playlistText": "#2c5e31",
+    "playlistSelected": "#ffd6e8",
+    "vizBar": "#7ad36a",
+    "vizPeak": "#ff7eb6",
+    "vizBg": "#10230f"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

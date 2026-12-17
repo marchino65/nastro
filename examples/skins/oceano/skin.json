@@ -1,0 +1,29 @@
+{
+  "id": "oceano",
+  "name": "Oceano Profondo",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#0c3b5e",
+    "panelEdge": "#041526",
+    "text": "#d8f3ff",
+    "textDim": "#7fb2cc",
+    "lcdBg": "#021220",
+    "lcdText": "#5ef2ff",
+    "accent": "#00b4d8",
+    "accent2": "#90e0ef",
+    "button": "#11507c",
+    "buttonText": "#d8f3ff",
+    "playlistBg": "#031a2c",
+    "playlistText": "#90e0ef",
+    "playlistSelected": "#0d5a80",
+    "vizBar": "#00b4d8",
+    "vizPeak": "#caf0f8",
+    "vizBg": "#010c16"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

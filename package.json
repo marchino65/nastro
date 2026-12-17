@@ -1,0 +1,77 @@
+{
+  "name": "nastro-player",
+  "productName": "Nastro",
+  "version": "1.0.0",
+  "description": "Nastro - lettore musicale desktop in stile retr\u00f2, con skin, plugin in sandbox, equalizzatore a 10 bande e copertine dal web.",
+  "main": "dist/main.js",
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "start": "npm run build && electron .",
+    "pack:examples": "node scripts/pack-examples.mjs",
+    "dist": "npm run build && electron-builder --win",
+    "dist:zip": "npm run build && electron-builder --win zip"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "@types/yauzl": "^3.4.0",
+    "@types/yazl": "^3.3.1",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "music-metadata": "^13.6.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "yauzl": "^3.4.0",
+    "yazl": "^3.3.1"
+  },
+  "build": {
+    "appId": "app.nastro.player",
+    "productName": "Nastro",
+    "files": [
+      "dist/**/*",
+      "package.json"
+    ],
+    "asar": true,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "electronFuses": {
+      "runAsNode": false,
+      "enableCookieEncryption": true,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true,
+      "grantFileProtocolExtraPrivileges": false
+    },
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "Nastro-Setup-${version}.${ext}"
+    },
+    "copyright": "Copyright (c) 2026 marchino65",
+    "extraFiles": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE.txt"
+      },
+      {
+        "from": "dist/THIRD_PARTY_NOTICES.txt",
+        "to": "THIRD_PARTY_NOTICES.txt"
+      }
+    ]
+  },
+  "author": "marchino65"
+}

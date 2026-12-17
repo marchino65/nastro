@@ -1,0 +1,29 @@
+{
+  "id": "terminale",
+  "name": "Terminale Ambra",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "pixel",
+  "colors": {
+    "panel": "#1a1408",
+    "panelEdge": "#000000",
+    "text": "#ffcc66",
+    "textDim": "#8a6a2a",
+    "lcdBg": "#0d0900",
+    "lcdText": "#ffb000",
+    "accent": "#ffb000",
+    "accent2": "#ffd780",
+    "button": "#2a2010",
+    "buttonText": "#ffb000",
+    "playlistBg": "#0d0900",
+    "playlistText": "#ffb000",
+    "playlistSelected": "#3d2c00",
+    "vizBar": "#ffb000",
+    "vizPeak": "#fff0c0",
+    "vizBg": "#080500"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

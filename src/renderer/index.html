@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>Nastro</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Barra del titolo (trascinabile) -->
+    <header class="titlebar">
+      <div class="brand"><span class="reel"></span><span class="reel"></span><span class="brand-name">NASTRO</span><img id="skinLogo" class="skin-logo" alt="" hidden></div>
+      <div class="win-buttons">
+        <button id="btnHelp" class="tbtn" title="Aiuto e informazioni">?</button>
+        <button id="btnSettings" class="tbtn" title="Skin, plugin e impostazioni">&#9881;</button>
+        <button id="btnMin" class="tbtn" title="Riduci a icona">&#8211;</button>
+        <button id="btnClose" class="tbtn close" title="Chiudi">&#10005;</button>
+      </div>
+    </header>
+
+    <!-- Menu "?" -->
+    <div id="helpMenu" class="menu" hidden>
+      <button data-section="aboutInfo">Informazioni su Nastro</button>
+      <button data-section="aboutLicense">Licenza e uso consentito</button>
+      <button data-section="aboutCredits">Software di terze parti</button>
+      <button data-section="aboutKeys">Scorciatoie da tastiera</button>
+    </div>
+
+    <!-- Pannello principale -->
+    <section class="deck">
+      <div class="lcd">
+        <div class="cover" id="cover"><img id="coverImg" alt="" hidden><span id="coverEmpty" class="cover-empty">&#9835;</span></div>
+        <div class="lcd-main">
+          <div class="lcd-row">
+            <span id="state" class="state">&#9632;</span>
+            <span id="time" class="time" title="Clic: tempo trascorso / rimanente">00:00</span>
+            <span class="flags"><span id="fEq" class="flag">EQ</span><span id="fShuf" class="flag">SHUF</span><span id="fRep" class="flag">REP</span></span>
+          </div>
+          <div class="marquee"><span id="title">Nessun brano &mdash; trascina qui la tua musica</span></div>
+          <div id="techInfo" class="tech">--- kbps &middot; -- kHz</div>
+        </div>
+      </div>
+      <div class="viz-wrap" id="vizWrap" title="Clic: cambia visualizzazione">
+        <canvas id="viz" width="400" height="72"></canvas>
+      </div>
+      <input id="seek" class="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Posizione">
+      <div class="controls">
+        <div class="transport">
+          <button id="btnPrev" class="cbtn" title="Precedente (P)">&#9198;</button>
+          <button id="btnPlay" class="cbtn play" title="Riproduci / Pausa (Spazio)">&#9654;</button>
+          <button id="btnStop" class="cbtn" title="Stop (S)">&#9209;</button>
+          <button id="btnNext" class="cbtn" title="Successivo (N)">&#9197;</button>
+          <button id="btnOpen" class="cbtn" title="Aggiungi brani">&#9167;</button>
+        </div>
+        <div class="knobs">
+          <label class="mini">VOL<input id="volume" type="range" min="0" max="100" value="80"></label>
+          <label class="mini">BAL<input id="balance" type="range" min="-100" max="100" value="0"></label>
+        </div>
+      </div>
+      <div class="toggles">
+        <button id="tEq" class="toggle">EQUALIZZATORE</button>
+        <button id="tPl" class="toggle on">PLAYLIST</button>
+        <button id="tShuf" class="toggle">CASUALE</button>
+        <button id="tRep" class="toggle">RIPETI: NO</button>
+      </div>
+    </section>
+
+    <!-- Equalizzatore -->
+    <section id="eqPanel" class="panel eq" hidden>
+      <div class="panel-head">
+        <button id="eqOn" class="toggle on">ATTIVO</button>
+        <select id="eqPreset" aria-label="Preset"></select>
+        <button id="eqReset" class="toggle">AZZERA</button>
+      </div>
+      <div class="eq-sliders" id="eqSliders"></div>
+    </section>
+
+    <!-- Playlist -->
+    <section id="plPanel" class="panel playlist">
+      <div class="panel-head">
+        <input id="plFilter" type="search" placeholder="Cerca nella playlist..." aria-label="Cerca">
+        <span id="plTotal" class="pl-total">0 brani</span>
+      </div>
+      <ol id="plList" class="pl-list" tabindex="0"></ol>
+      <div class="pl-foot">
+        <button id="plAddFiles" class="toggle">+ FILE</button>
+        <button id="plAddFolder" class="toggle">+ CARTELLA</button>
+        <button id="plRemove" class="toggle">RIMUOVI</button>
+        <button id="plClear" class="toggle">SVUOTA</button>
+        <select id="plSort" aria-label="Ordina">
+          <option value="">ORDINA&hellip;</option>
+          <option value="title">per titolo</option>
+          <option value="artist">per artista</option>
+          <option value="album">per album</option>
+          <option value="file">per nome file</option>
+          <option value="shuffle">mescola</option>
+        </select>
+        <button id="plLoad" class="toggle">APRI</button>
+        <button id="plSave" class="toggle">SALVA</button>
+      </div>
+    </section>
+
+    <!-- Impostazioni: skin e plugin -->
+    <div id="settings" class="overlay" hidden>
+      <div class="sheet">
+        <div class="sheet-head"><span>IMPOSTAZIONI</span><button id="settingsClose" class="tbtn">&#10005;</button></div>
+        <h3>Skin</h3>
+        <ul id="skinList" class="pkg-list"></ul>
+        <div class="row-buttons">
+          <button id="skinInstall" class="toggle">INSTALLA SKIN (.nastroskin)</button>
+          <button id="skinEditor" class="toggle on">&#9998; EDITOR SKIN</button>
+        </div>
+        <h3>Plugin di visualizzazione</h3>
+        <ul id="pluginList" class="pkg-list"></ul>
+        <button id="pluginInstall" class="toggle">INSTALLA PLUGIN (.nastroplugin)</button>
+        <p class="note">I plugin girano in una sandbox (Web Worker) senza accesso a rete, file, DOM o ai dati dei tuoi brani: ricevono solo lo spettro audio e disegnano su un canvas.</p>
+        <h3>Copertine</h3>
+        <label class="check"><input id="optOnline" type="checkbox"> Scarica le copertine mancanti da Internet (MusicBrainz / Cover Art Archive)</label>
+        <p class="note">Quando attivo, artista e album dei brani senza copertina vengono inviati a musicbrainz.org via HTTPS. Le immagini vengono verificate e ricodificate prima di essere mostrate.</p>
+        <h3>Finestra</h3>
+        <label class="check"><input id="optTop" type="checkbox"> Sempre in primo piano</label>
+        <p class="note">Scorciatoie: Spazio play/pausa &middot; S stop &middot; N/P successivo/precedente &middot; &larr;/&rarr; &plusmn;5 s &middot; &uarr;/&darr; volume &middot; Canc rimuove dalla playlist.</p>
+      </div>
+    </div>
+    <!-- Informazioni su Nastro -->
+    <div id="about" class="overlay" hidden>
+      <div class="sheet about">
+        <div class="sheet-head"><span>INFORMAZIONI</span><button id="aboutClose" class="tbtn">&#10005;</button></div>
+        <section id="aboutInfo" class="about-hero">
+          <div class="about-logo"><span class="reel"></span><span class="reel"></span><span>NASTRO</span></div>
+          <div id="aboutVersion" class="about-version"></div>
+          <p>Lettore musicale in stile retr&ograve; con skin, plugin, equalizzatore a 10 bande e copertine dal web.</p>
+          <p class="about-author">Creato da <strong>marchino65</strong><br>Copyright &copy; 2026 marchino65. Tutti i diritti non espressamente concessi sono riservati.</p>
+        </section>
+        <section id="aboutLicense">
+          <h3>Licenza</h3>
+          <p>Nastro &egrave; software <strong>a sorgente aperto per uso non commerciale</strong>, distribuito con la licenza <strong>PolyForm Noncommercial 1.0.0</strong>.</p>
+          <p class="ok-title">&#10004; Puoi, gratuitamente:</p>
+          <ul>
+            <li>usarlo per uso personale, svago, hobby, studio e ricerca;</li>
+            <li>usarlo in scuole, enti di beneficenza, organizzazioni no-profit ed enti pubblici;</li>
+            <li>leggere e modificare il codice sorgente, creare skin e plugin;</li>
+            <li>condividerlo, anche modificato, con le stesse regole e mantenendo l'avviso &laquo;Copyright &copy; 2026 marchino65&raquo; e la licenza.</li>
+          </ul>
+          <p class="no-title">&#10008; Non puoi, senza un permesso scritto di marchino65:</p>
+          <ul>
+            <li>venderlo o usarlo per scopi commerciali;</li>
+            <li>includerlo, anche in parte, in prodotti o servizi a pagamento;</li>
+            <li>usarlo per guadagnarci, ad esempio in un'attivit&agrave; o con pubblicit&agrave;.</li>
+          </ul>
+          <p class="note">Il software &egrave; fornito &laquo;cos&igrave; com'&egrave;&raquo;, senza garanzie di alcun tipo: l'autore non &egrave; responsabile di eventuali danni derivanti dal suo uso.</p>
+          <p class="note">Nota: siccome vieta l'uso commerciale, Nastro non &egrave; &laquo;open source&raquo; nel senso della definizione ufficiale (OSI), ma &laquo;source-available&raquo;: il codice &egrave; pubblico e modificabile, l'uso commerciale no. In caso di dubbio vale il testo ufficiale in inglese qui sotto (file LICENSE.txt nella cartella del programma).</p>
+          <details><summary>Testo completo della licenza (inglese)</summary><pre id="licenseText" class="license-text"></pre></details>
+        </section>
+        <section id="aboutCredits">
+          <h3>Software e servizi di terze parti</h3>
+          <p class="note">Nastro usa questi componenti open source, ognuno con la propria licenza (testi completi nel file THIRD_PARTY_NOTICES.txt nella cartella del programma):</p>
+          <ul id="creditsList" class="credits"></ul>
+          <p class="note">Copertine: dati di MusicBrainz (musicbrainz.org, CC0) e immagini dal Cover Art Archive (coverartarchive.org). Le immagini restano dei rispettivi titolari dei diritti. Nastro non &egrave; affiliato a MusicBrainz o all'Internet Archive.</p>
+        </section>
+        <section id="aboutKeys">
+          <h3>Scorciatoie da tastiera</h3>
+          <ul class="credits">
+            <li><code>Spazio</code> riproduci / pausa</li><li><code>S</code> stop</li><li><code>N</code> / <code>P</code> successivo / precedente</li>
+            <li><code>&larr;</code> / <code>&rarr;</code> indietro / avanti di 5 secondi</li><li><code>&uarr;</code> / <code>&darr;</code> volume</li>
+            <li><code>Canc</code> rimuove i brani selezionati</li><li><code>Ctrl+A</code> seleziona tutta la playlist</li><li><code>Esc</code> chiude le finestre</li>
+          </ul>
+        </section>
+      </div>
+    </div>
+
+    <!-- Editor di skin: occupa la parte bassa, il pannello in alto mostra l'anteprima dal vivo -->
+    <div id="editor" class="overlay editor" hidden>
+      <div class="sheet">
+        <div class="sheet-head"><span>EDITOR SKIN</span><button id="edClose" class="tbtn">&#10005;</button></div>
+        <p class="note">Le modifiche si vedono subito sul lettore qui sopra.</p>
+        <div class="ed-grid">
+          <label>Parti da<select id="edBase"></select></label>
+          <label>Font<select id="edFont"></select></label>
+          <label>Nome<input id="edName" type="text" maxlength="60"></label>
+          <label>Autore<input id="edAuthor" type="text" maxlength="60"></label>
+          <label>ID file<input id="edId" type="text" maxlength="40" spellcheck="false"></label>
+          <label>Versione<input id="edVersion" type="text" maxlength="14" spellcheck="false"></label>
+        </div>
+        <h3>Tavolozza rapida</h3>
+        <div class="ed-seed">
+          <input id="edSeed" type="color" value="#ff8a1f" title="Colore di partenza">
+          <button id="edGenDark" class="toggle">GENERA SCURA</button>
+          <button id="edGenLight" class="toggle">GENERA CHIARA</button>
+          <button id="edRandom" class="toggle">&#127922; A CASO</button>
+          <button id="edReset" class="toggle">PREDEFINITI</button>
+        </div>
+        <h3>Colori</h3>
+        <div id="edColors" class="ed-colors"></div>
+        <h3>Immagini (PNG o JPEG, massimo 4 MB)</h3>
+        <div id="edImages"></div>
+        <div class="ed-actions">
+          <button id="edSave" class="toggle on">SALVA E USA</button>
+          <button id="edExport" class="toggle">ESPORTA .nastroskin</button>
+          <button id="edCancel" class="toggle">ANNULLA</button>
+        </div>
+      </div>
+    </div>
+    <div id="dropHint" class="drop-hint" hidden>Rilascia per aggiungere alla playlist</div>
+  </div>
+  <script src="app.js"></script>
+</body>
+</html>

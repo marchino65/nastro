@@ -1,0 +1,29 @@
+{
+  "id": "codice-verde",
+  "name": "Codice Verde",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "mono",
+  "colors": {
+    "panel": "#0a140c",
+    "panelEdge": "#000000",
+    "text": "#b6ffb6",
+    "textDim": "#3f8f4a",
+    "lcdBg": "#000a02",
+    "lcdText": "#39ff6a",
+    "accent": "#39ff6a",
+    "accent2": "#b6ffb6",
+    "button": "#10261a",
+    "buttonText": "#7dff9e",
+    "playlistBg": "#000a02",
+    "playlistText": "#39ff6a",
+    "playlistSelected": "#0f3d1c",
+    "vizBar": "#39ff6a",
+    "vizPeak": "#d9ffd9",
+    "vizBg": "#000500"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

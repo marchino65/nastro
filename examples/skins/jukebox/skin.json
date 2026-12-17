@@ -1,0 +1,30 @@
+{
+  "id": "jukebox",
+  "name": "Jukebox Anni '50",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#7d1d1d",
+    "panelEdge": "#2a0808",
+    "text": "#fff3d6",
+    "textDim": "#e0a890",
+    "lcdBg": "#1a0606",
+    "lcdText": "#ffcf5c",
+    "accent": "#ffcf5c",
+    "accent2": "#7fe0d6",
+    "button": "#b02a2a",
+    "buttonText": "#fff3d6",
+    "playlistBg": "#fff8ea",
+    "playlistText": "#7d1d1d",
+    "playlistSelected": "#ffe3a8",
+    "vizBar": "#ff5c5c",
+    "vizPeak": "#ffcf5c",
+    "vizBg": "#120303"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

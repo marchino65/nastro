@@ -1,0 +1,46 @@
+// Preload: espone al renderer un'API minima e tipizzata tramite contextBridge.
+// Nessun accesso diretto a ipcRenderer, Node o al filesystem.
+import { contextBridge, ipcRenderer, webUtils } from 'electron';
+import type { NastroApi, Settings, SkinDraft } from '../shared/types';
+
+const TOKEN_RE = /^[0-9a-f-]{36}$/;
+
+const api: NastroApi = {
+  openFiles: () => ipcRenderer.invoke('tracks:openFiles'),
+  openFolder: () => ipcRenderer.invoke('tracks:openFolder'),
+  addDroppedFiles: (files: File[]) => {
+    const paths = Array.from(files).slice(0, 500).map((f) => {
+      try {
+        return webUtils.getPathForFile(f);
+      } catch {
+        return '';
+      }
+    }).filter(Boolean);
+    return ipcRenderer.invoke('tracks:addPaths', paths);
+  },
+  mediaUrl: (token: string) => (TOKEN_RE.test(token) ? `app://nastro/media/${token}` : ''),
+  getCover: (token: string, allowOnline: boolean) => ipcRenderer.invoke('cover:get', String(token), allowOnline === true),
+  savePlaylist: (tokens: string[]) => ipcRenderer.invoke('playlist:save', Array.from(tokens, String)),
+  loadPlaylist: () => ipcRenderer.invoke('playlist:load'),
+  restoreSession: () => ipcRenderer.invoke('session:restore'),
+  rememberSession: (tokens: string[]) => ipcRenderer.invoke('session:remember', Array.from(tokens, String)),
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  saveSettings: (s: Settings) => ipcRenderer.invoke('settings:save', s),
+  listSkins: () => ipcRenderer.invoke('skins:list'),
+  getSkin: (id: string) => ipcRenderer.invoke('skins:get', String(id)),
+  installSkin: () => ipcRenderer.invoke('skins:install'),
+  removeSkin: (id: string) => ipcRenderer.invoke('skins:remove', String(id)),
+  editorPickImage: () => ipcRenderer.invoke('editor:pickImage'),
+  editorSave: (draft: SkinDraft, mode: 'install' | 'export') => ipcRenderer.invoke('editor:save', draft, mode === 'export' ? 'export' : 'install'),
+  listPlugins: () => ipcRenderer.invoke('plugins:list'),
+  installPlugin: () => ipcRenderer.invoke('plugins:install'),
+  setPluginEnabled: (id: string, enabled: boolean) => ipcRenderer.invoke('plugins:setEnabled', String(id), enabled === true),
+  getPluginCode: (id: string) => ipcRenderer.invoke('plugins:code', String(id)),
+  removePlugin: (id: string) => ipcRenderer.invoke('plugins:remove', String(id)),
+  windowMinimize: () => ipcRenderer.send('win:minimize'),
+  windowClose: () => ipcRenderer.send('win:close'),
+  setAlwaysOnTop: (on: boolean) => ipcRenderer.send('win:alwaysOnTop', on === true),
+  showError: (message: string) => ipcRenderer.send('ui:error', String(message).slice(0, 300)),
+};
+
+contextBridge.exposeInMainWorld('nastro', Object.freeze(api));

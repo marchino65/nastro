@@ -1,0 +1,29 @@
+{
+  "id": "foresta",
+  "name": "Foresta Incantata",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#1f3b2a",
+    "panelEdge": "#0a140e",
+    "text": "#e3f5d8",
+    "textDim": "#8fb38a",
+    "lcdBg": "#0b1a10",
+    "lcdText": "#c5f277",
+    "accent": "#c5f277",
+    "accent2": "#ffd27a",
+    "button": "#2e5038",
+    "buttonText": "#e3f5d8",
+    "playlistBg": "#0c1a12",
+    "playlistText": "#b9e6a0",
+    "playlistSelected": "#3b5f2a",
+    "vizBar": "#c5f277",
+    "vizPeak": "#ffd27a",
+    "vizBg": "#07110a"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

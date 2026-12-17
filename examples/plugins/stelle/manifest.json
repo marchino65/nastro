@@ -1,0 +1,10 @@
+{
+  "id": "stelle",
+  "name": "Stelle Pulsanti",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "description": "Un campo di stelle che pulsa con i bassi e ruota con gli alti.",
+  "type": "visualizer",
+  "main": "plugin.js",
+  "apiVersion": 1
+}

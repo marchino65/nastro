@@ -1,0 +1,29 @@
+{
+  "id": "portatile-8bit",
+  "name": "Portatile 8-bit",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "pixel",
+  "colors": {
+    "panel": "#c4c9b8",
+    "panelEdge": "#5a5e52",
+    "text": "#2f3326",
+    "textDim": "#6b705f",
+    "lcdBg": "#8bac0f",
+    "lcdText": "#0f380f",
+    "accent": "#9a2257",
+    "accent2": "#306230",
+    "button": "#a8ad9c",
+    "buttonText": "#2f3326",
+    "playlistBg": "#9bbc0f",
+    "playlistText": "#0f380f",
+    "playlistSelected": "#8bac0f",
+    "vizBar": "#306230",
+    "vizPeak": "#0f380f",
+    "vizBg": "#9bbc0f"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png"
+  }
+}

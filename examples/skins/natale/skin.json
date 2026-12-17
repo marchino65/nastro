@@ -1,0 +1,30 @@
+{
+  "id": "natale",
+  "name": "Natale",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#7a1220",
+    "panelEdge": "#3a060d",
+    "text": "#fff4e6",
+    "textDim": "#e7b9a8",
+    "lcdBg": "#0d2a17",
+    "lcdText": "#ffd86b",
+    "accent": "#ffd86b",
+    "accent2": "#7ee08a",
+    "button": "#2b6b3a",
+    "buttonText": "#fff4e6",
+    "playlistBg": "#13301c",
+    "playlistText": "#fbe7c6",
+    "playlistSelected": "#8a1a28",
+    "vizBar": "#7ee08a",
+    "vizPeak": "#ffd86b",
+    "vizBg": "#0a1f11"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

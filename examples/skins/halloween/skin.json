@@ -1,0 +1,30 @@
+{
+  "id": "halloween",
+  "name": "Halloween",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "serif",
+  "colors": {
+    "panel": "#1d1028",
+    "panelEdge": "#07030b",
+    "text": "#ffe8cc",
+    "textDim": "#b38bbf",
+    "lcdBg": "#0f0814",
+    "lcdText": "#ff8c1a",
+    "accent": "#ff7a00",
+    "accent2": "#9cff57",
+    "button": "#3a2250",
+    "buttonText": "#ffcf99",
+    "playlistBg": "#120a19",
+    "playlistText": "#ffb366",
+    "playlistSelected": "#4a2a10",
+    "vizBar": "#ff7a00",
+    "vizPeak": "#9cff57",
+    "vizBg": "#0a0510"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "id": "estate",
+  "name": "Estate al Mare",
+  "author": "Nastro",
+  "version": "1.0.0",
+  "font": "sans",
+  "colors": {
+    "panel": "#ffd9a0",
+    "panelEdge": "#d0743c",
+    "text": "#5a2a0c",
+    "textDim": "#a86a3c",
+    "lcdBg": "#063a4a",
+    "lcdText": "#ffe66d",
+    "accent": "#ff6b35",
+    "accent2": "#00c2d1",
+    "button": "#ffc879",
+    "buttonText": "#5a2a0c",
+    "playlistBg": "#fff6e6",
+    "playlistText": "#6b3410",
+    "playlistSelected": "#ffe0b3",
+    "vizBar": "#00c2d1",
+    "vizPeak": "#ff6b35",
+    "vizBg": "#032632"
+  },
+  "images": {
+    "panelTexture": "panel.png",
+    "lcdTexture": "lcd.png",
+    "logo": "logo.png"
+  }
+}
