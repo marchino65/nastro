@@ -1,7 +1,7 @@
 {
   "name": "nastro-player",
   "productName": "Nastro",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Nastro - lettore musicale desktop in stile retr\u00f2, con skin, plugin in sandbox, equalizzatore a 10 bande e copertine dal web.",
   "main": "dist/main.js",
   "license": "PolyForm-Noncommercial-1.0.0",

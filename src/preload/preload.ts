@@ -1,7 +1,7 @@
 // Preload: espone al renderer un'API minima e tipizzata tramite contextBridge.
 // Nessun accesso diretto a ipcRenderer, Node o al filesystem.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { NastroApi, Settings, SkinDraft } from '../shared/types';
+import type { NastroApi, Settings, SkinDraft, StationInfo } from '../shared/types';
 
 const TOKEN_RE = /^[0-9a-f-]{36}$/;
 
@@ -37,6 +37,18 @@ const api: NastroApi = {
   setPluginEnabled: (id: string, enabled: boolean) => ipcRenderer.invoke('plugins:setEnabled', String(id), enabled === true),
   getPluginCode: (id: string) => ipcRenderer.invoke('plugins:code', String(id)),
   removePlugin: (id: string) => ipcRenderer.invoke('plugins:remove', String(id)),
+  radioOpen: (url: string, name?: string) => ipcRenderer.invoke('radio:open', String(url).slice(0, 2000), String(name ?? '').slice(0, 200)),
+  radioStreamUrl: (token: string) => (TOKEN_RE.test(token) ? `app://nastro/stream/${token}` : ''),
+  radioStop: () => ipcRenderer.send('radio:stop'),
+  radioSearch: (query: string, countryCode: string) => ipcRenderer.invoke('radio:search', String(query).slice(0, 80), String(countryCode).slice(0, 2)),
+  radioFavorites: () => ipcRenderer.invoke('radio:favorites'),
+  radioSaveFavorites: (list: StationInfo[]) => ipcRenderer.invoke('radio:saveFavorites', JSON.parse(JSON.stringify(list))),
+  onRadioTitle: (cb: (token: string, title: string) => void) => {
+    ipcRenderer.removeAllListeners('radio:title');
+    ipcRenderer.on('radio:title', (_e, token: unknown, title: unknown) => {
+      if (typeof token === 'string' && typeof title === 'string') cb(token, title.slice(0, 200));
+    });
+  },
   windowMinimize: () => ipcRenderer.send('win:minimize'),
   windowClose: () => ipcRenderer.send('win:close'),
   setAlwaysOnTop: (on: boolean) => ipcRenderer.send('win:alwaysOnTop', on === true),

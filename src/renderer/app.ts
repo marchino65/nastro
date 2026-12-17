@@ -1,5 +1,5 @@
 // Interfaccia di Nastro. Tutto il testo proveniente da file/tag viene inserito con textContent (mai innerHTML).
-import { EQ_BANDS_HZ, EQ_MAX_DB, EQ_MIN_DB, type NastroApi, type Settings, type TrackInfo } from '../shared/types';
+import { EQ_BANDS_HZ, EQ_MAX_DB, EQ_MIN_DB, type NastroApi, type RadioInfo, type Settings, type StationInfo, type TrackInfo } from '../shared/types';
 import { AudioEngine, EQ_PRESETS } from './audio';
 import { PluginHost } from './plugin-host';
 import { applySkin, cssVar } from './skin';
@@ -26,6 +26,13 @@ let showRemaining = false;
 let seeking = false;
 let shuffleHistory: number[] = [];
 let coverRequest = 0;
+// Radio web
+let radioInfo: RadioInfo | null = null;
+let radioTitle = '';
+let favorites: StationInfo[] = [];
+let searchResults: StationInfo[] = [];
+let radioTab: 'fav' | 'search' = 'fav';
+let radioRequest = 0;
 
 const engine = new AudioEngine();
 const audio = engine.el;
@@ -93,6 +100,7 @@ function updateFlags(): void {
   $('tRep').textContent = settings.repeat === 'off' ? 'RIPETI: NO' : settings.repeat === 'all' ? 'RIPETI: TUTTO' : 'RIPETI: UNO';
   $('tEq').classList.toggle('on', !$('eqPanel').hidden);
   $('tPl').classList.toggle('on', !$('plPanel').hidden);
+  $('tRadio').classList.toggle('on', !$('radioPanel').hidden);
   $('eqOn').classList.toggle('on', settings.eqEnabled);
   $('eqOn').textContent = settings.eqEnabled ? 'ATTIVO' : 'SPENTO';
 }
@@ -103,6 +111,7 @@ async function showCover(t: TrackInfo | undefined): Promise<void> {
   img.hidden = true;
   img.removeAttribute('src');
   $('coverEmpty').hidden = false;
+  $('coverEmpty').textContent = '\u266B';
   if (!t) return;
   const url = await api.getCover(t.token, settings.onlineCovers).catch(() => null);
   if (req !== coverRequest || !url || !/^data:image\/(jpeg|png);base64,/.test(url)) return;
@@ -118,6 +127,7 @@ async function showCover(t: TrackInfo | undefined): Promise<void> {
 async function playIndex(i: number): Promise<void> {
   const t = playlist[i];
   if (!t) return;
+  leaveRadio();
   current = i;
   const url = api.mediaUrl(t.token);
   if (!url) return;
@@ -148,6 +158,7 @@ function pickShuffle(): number {
 }
 
 async function next(auto = false): Promise<void> {
+  if (radioInfo) return stepStation(1);
   if (!playlist.length) return;
   if (auto && settings.repeat === 'one' && current >= 0) return playIndex(current);
   let n: number;
@@ -168,6 +179,7 @@ async function next(auto = false): Promise<void> {
 }
 
 async function prev(): Promise<void> {
+  if (radioInfo) return stepStation(-1);
   if (!playlist.length) return;
   if (audio.currentTime > 3) {
     audio.currentTime = 0;
@@ -178,6 +190,12 @@ async function prev(): Promise<void> {
 }
 
 function togglePlay(): void {
+  if (radioInfo) {
+    // Una radio in pausa si ricollega "in diretta" invece di riprendere dal buffer vecchio
+    if (audio.paused) void playStation({ url: radioInfo.url, name: radioInfo.name });
+    else stop();
+    return;
+  }
   if (current < 0) {
     if (playlist.length) void playIndex(selected.size ? Math.min(...selected) : 0);
     return;
@@ -187,10 +205,207 @@ function togglePlay(): void {
 }
 
 function stop(): void {
+  if (radioInfo) {
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    api.radioStop();
+    updateStateIcon();
+    return;
+  }
   audio.pause();
   if (current >= 0) audio.currentTime = 0;
   updateStateIcon();
   updateTime();
+}
+
+// ------------------------------------------------------------- radio web
+function leaveRadio(): void {
+  if (!radioInfo) return;
+  radioInfo = null;
+  radioTitle = '';
+  api.radioStop();
+  ($('seek') as HTMLInputElement).disabled = false;
+  renderRadioList();
+}
+
+function setRadioStatus(text: string, kind: '' | 'warn' | 'err' = ''): void {
+  const el = $('radioStatus');
+  el.textContent = text;
+  el.className = `radio-status${kind ? ` ${kind}` : ''}`;
+}
+
+function showRadioTitle(): void {
+  if (!radioInfo) return;
+  setTitle(radioTitle ? `${radioInfo.name} \u2014 ${radioTitle}` : radioInfo.name);
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: radioTitle || radioInfo.name, artist: radioTitle ? radioInfo.name : 'Radio', album: 'Radio web' });
+  }
+}
+
+async function playStation(st: { url: string; name: string }): Promise<void> {
+  const req = ++radioRequest;
+  setRadioStatus('Connessione in corso\u2026');
+  setTitle(`Connessione a ${st.name || st.url}\u2026`);
+  const r = await api.radioOpen(st.url, st.name);
+  if (req !== radioRequest) return;
+  if ('error' in r) {
+    setRadioStatus(r.error, 'err');
+    setTitle(radioInfo ? radioInfo.name : 'Radio non raggiungibile');
+    return;
+  }
+  const url = api.radioStreamUrl(r.token);
+  if (!url) return;
+  if (current >= 0) {
+    current = -1;
+    renderPlaylist();
+  }
+  radioInfo = r;
+  radioTitle = '';
+  audio.src = url;
+  ($('seek') as HTMLInputElement).disabled = true;
+  ($('seek') as HTMLInputElement).value = '0';
+  showRadioTitle();
+  $('techInfo').textContent = `RADIO \u00B7 ${r.bitrateKbps ? `${r.bitrateKbps} kbps` : '--- kbps'} \u00B7 ${r.codec} \u00B7 ${r.secure ? '\u{1F512} HTTPS' : '\u26A0 HTTP'}`;
+  ($('radioUrl') as HTMLInputElement).value = r.url;
+  if (r.secure) setRadioStatus(`In onda: ${r.name}`);
+  else setRadioStatus('\u26A0 Stream non cifrato (HTTP): chi controlla la tua rete pu\u00F2 vedere quale radio ascolti. L\u2019audio viene comunque solo riprodotto, mai eseguito.', 'warn');
+  // Copertina: icona radio
+  coverRequest++;
+  ($('coverImg') as HTMLImageElement).hidden = true;
+  $('coverEmpty').hidden = false;
+  $('coverEmpty').textContent = '\u{1F4FB}';
+  renderRadioList();
+  try {
+    await engine.play();
+  } catch {
+    if (req === radioRequest) setRadioStatus('Impossibile riprodurre questo stream (formato non supportato?)', 'err');
+  }
+}
+
+function stepStation(dir: number): Promise<void> {
+  if (!favorites.length || !radioInfo) return Promise.resolve();
+  const i = favorites.findIndex((f) => f.url === radioInfo!.url);
+  const n = i < 0 ? 0 : (i + dir + favorites.length) % favorites.length;
+  return playStation(favorites[n]!);
+}
+
+function isFavorite(url: string): boolean {
+  return favorites.some((f) => f.url === url);
+}
+
+async function toggleFavorite(st: StationInfo): Promise<void> {
+  const list = isFavorite(st.url) ? favorites.filter((f) => f.url !== st.url) : [...favorites, st];
+  favorites = await api.radioSaveFavorites(list);
+  renderRadioList();
+}
+
+function renderRadioList(): void {
+  const list = $('radioList');
+  const items = radioTab === 'fav' ? favorites : searchResults;
+  const frag = document.createDocumentFragment();
+  if (!items.length) {
+    const li = document.createElement('li');
+    li.className = 'empty';
+    li.textContent = radioTab === 'fav'
+      ? 'Nessuna radio nei preferiti. Cercane una con \u201CCerca radio\u201D o incolla un indirizzo e premi \u2605.'
+      : 'Premi CERCA per vedere le radio pi\u00F9 ascoltate, oppure scrivi un nome.';
+    frag.append(li);
+  }
+  items.forEach((st, i) => {
+    const li = document.createElement('li');
+    li.dataset.index = String(i);
+    if (radioInfo && radioInfo.url === st.url) li.classList.add('cur');
+    const n = document.createElement('span');
+    n.className = 'n';
+    n.textContent = `${i + 1}.`;
+    const t = document.createElement('span');
+    t.className = 't';
+    t.textContent = st.name;
+    t.title = `${st.name}\n${[st.country, st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.tags].filter(Boolean).join(' \u00B7 ')}\n${st.url}\n(doppio clic per ascoltare)`;
+    const badge = document.createElement('span');
+    const https = st.url.startsWith('https:');
+    badge.className = `badge${https ? '' : ' http'}`;
+    badge.textContent = `${st.bitrate ? `${st.bitrate}k ` : ''}${https ? '\u{1F512}' : '\u26A0 HTTP'}`;
+    const play = document.createElement('button');
+    play.className = 'rbtn';
+    play.textContent = '\u25B6';
+    play.title = 'Ascolta';
+    play.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void playStation(st);
+    });
+    const fav = document.createElement('button');
+    fav.className = `rbtn${isFavorite(st.url) ? ' on' : ''}`;
+    fav.textContent = radioTab === 'fav' ? '\u2715' : isFavorite(st.url) ? '\u2605' : '\u2606';
+    fav.title = radioTab === 'fav' ? 'Rimuovi dai preferiti' : 'Preferiti';
+    fav.addEventListener('click', (e) => {
+      e.stopPropagation();
+      void toggleFavorite(st);
+    });
+    li.append(n, t, badge, play, fav);
+    li.addEventListener('dblclick', () => void playStation(st));
+    frag.append(li);
+  });
+  list.replaceChildren(frag);
+}
+
+async function runRadioSearch(): Promise<void> {
+  setRadioStatus('Ricerca in corso\u2026');
+  const r = await api.radioSearch(($('radioQuery') as HTMLInputElement).value, ($('radioIt') as HTMLInputElement).checked ? 'IT' : '');
+  if ('error' in r) {
+    setRadioStatus(r.error, 'err');
+    return;
+  }
+  searchResults = r;
+  setRadioStatus(r.length ? `${r.length} radio trovate` : 'Nessuna radio trovata');
+  renderRadioList();
+}
+
+function setRadioTab(tab: 'fav' | 'search'): void {
+  radioTab = tab;
+  $('radioTabFav').classList.toggle('on', tab === 'fav');
+  $('radioTabSearch').classList.toggle('on', tab === 'search');
+  $('radioSearchRow').hidden = tab !== 'search';
+  renderRadioList();
+  if (tab === 'search' && !searchResults.length) void runRadioSearch();
+}
+
+function bindRadio(): void {
+  $('tRadio').addEventListener('click', () => {
+    const show = $('radioPanel').hidden;
+    $('radioPanel').hidden = !show;
+    if (show) $('plPanel').hidden = true;
+    updateFlags();
+  });
+  const go = () => {
+    const url = ($('radioUrl') as HTMLInputElement).value.trim();
+    if (url) void playStation({ url, name: '' });
+  };
+  $('radioGo').addEventListener('click', go);
+  $('radioUrl').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') go();
+  });
+  $('radioFav').addEventListener('click', async () => {
+    if (radioInfo && !isFavorite(radioInfo.url)) {
+      await toggleFavorite({ name: radioInfo.name, url: radioInfo.url, country: '', codec: radioInfo.codec, bitrate: radioInfo.bitrateKbps, tags: '' });
+      if (isFavorite(radioInfo.url)) setRadioStatus(`\u2605 ${radioInfo.name} aggiunta ai preferiti`);
+      else setRadioStatus('Questa radio non pu\u00F2 essere salvata nei preferiti', 'err');
+    } else if (!radioInfo) {
+      setRadioStatus('Prima ascolta la radio, poi aggiungila ai preferiti con \u2605', 'warn');
+    }
+  });
+  $('radioTabFav').addEventListener('click', () => setRadioTab('fav'));
+  $('radioTabSearch').addEventListener('click', () => setRadioTab('search'));
+  $('radioSearch').addEventListener('click', () => void runRadioSearch());
+  $('radioQuery').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') void runRadioSearch();
+  });
+  api.onRadioTitle((token, title) => {
+    if (!radioInfo || radioInfo.token !== token) return;
+    radioTitle = title;
+    showRadioTitle();
+  });
 }
 
 // ------------------------------------------------------------- playlist
@@ -599,6 +814,7 @@ function bindUi(): void {
   });
   $('tPl').addEventListener('click', () => {
     $('plPanel').hidden = !$('plPanel').hidden;
+    if (!$('plPanel').hidden) $('radioPanel').hidden = true;
     updateFlags();
   });
   $('tShuf').addEventListener('click', () => {
@@ -842,8 +1058,16 @@ function bindUi(): void {
 
   audio.addEventListener('play', updateStateIcon);
   audio.addEventListener('pause', updateStateIcon);
-  audio.addEventListener('ended', () => void next(true));
+  audio.addEventListener('ended', () => {
+    if (radioInfo) {
+      setRadioStatus('Lo stream si \u00E8 interrotto. Premi \u25B6 per ricollegarti.', 'err');
+      updateStateIcon();
+      return;
+    }
+    void next(true);
+  });
   audio.addEventListener('error', () => {
+    if (radioInfo && audio.getAttribute('src')) setRadioStatus('Errore di riproduzione dello stream. Premi \u25B6 per riprovare.', 'err');
     updateStateIcon();
   });
 
@@ -871,6 +1095,9 @@ async function main(): Promise<void> {
   updateStateIcon();
   await startVisualizer();
   requestAnimationFrame(loop);
+  bindRadio();
+  favorites = await api.radioFavorites();
+  renderRadioList();
   const restored = await api.restoreSession();
   playlist = restored;
   renderPlaylist();

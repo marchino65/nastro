@@ -1,7 +1,8 @@
 // Richieste di rete in uscita: solo HTTPS, solo host in allowlist (anche sui redirect),
 // timeout e limite sulla dimensione della risposta. Il renderer non può fare richieste di rete.
 import type { Session } from 'electron';
-import { isAllowedCoverUrl } from '../shared/validate';
+import { app } from 'electron';
+import { isAllowedServiceUrl } from '../shared/validate';
 
 let netSession: Session | null = null;
 /** Sessione dedicata alle richieste di rete (separata da quella dell'interfaccia). */
@@ -9,7 +10,7 @@ export function setNetSession(s: Session): void {
   netSession = s;
 }
 
-export const USER_AGENT = 'NastroPlayer/1.0.0 (open-source desktop music player)';
+export const USER_AGENT = `NastroPlayer/${app.getVersion()} (desktop music player)`;
 
 export interface SafeFetchOptions {
   maxBytes: number;
@@ -20,7 +21,7 @@ export interface SafeFetchOptions {
 export async function safeFetch(url: string, opts: SafeFetchOptions): Promise<{ body: Buffer; contentType: string } | null> {
   if (!netSession) return null;
   const ses = netSession;
-  if (!isAllowedCoverUrl(url)) return null;
+  if (!isAllowedServiceUrl(url)) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs);
   try {
@@ -35,7 +36,7 @@ export async function safeFetch(url: string, opts: SafeFetchOptions): Promise<{ 
       credentials: 'omit',
       cache: 'no-store',
     } as RequestInit);
-    if (!isAllowedCoverUrl(res.url || url)) return null;
+    if (!isAllowedServiceUrl(res.url || url)) return null;
     if (!res.ok || !res.body) return null;
     const declared = Number(res.headers.get('content-length') ?? '0');
     if (declared > opts.maxBytes) return null;

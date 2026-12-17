@@ -61,6 +61,7 @@
       <div class="toggles">
         <button id="tEq" class="toggle">EQUALIZZATORE</button>
         <button id="tPl" class="toggle on">PLAYLIST</button>
+        <button id="tRadio" class="toggle">RADIO</button>
         <button id="tShuf" class="toggle">CASUALE</button>
         <button id="tRep" class="toggle">RIPETI: NO</button>
       </div>
@@ -99,6 +100,27 @@
         <button id="plLoad" class="toggle">APRI</button>
         <button id="plSave" class="toggle">SALVA</button>
       </div>
+    </section>
+
+    <!-- Radio web -->
+    <section id="radioPanel" class="panel playlist radio" hidden>
+      <div class="panel-head">
+        <input id="radioUrl" type="url" placeholder="Indirizzo della radio (http/https, .m3u, .pls)" aria-label="Indirizzo radio" spellcheck="false">
+        <button id="radioGo" class="toggle on">ASCOLTA</button>
+        <button id="radioFav" class="toggle" title="Aggiungi ai preferiti">&#9733;</button>
+      </div>
+      <div class="panel-head">
+        <button id="radioTabFav" class="toggle on">&#9733; PREFERITI</button>
+        <button id="radioTabSearch" class="toggle">&#128269; CERCA RADIO</button>
+      </div>
+      <div id="radioSearchRow" class="panel-head" hidden>
+        <input id="radioQuery" type="search" placeholder="Nome della radio (vuoto = le pi&ugrave; ascoltate)" aria-label="Cerca radio">
+        <label class="check mini-check"><input id="radioIt" type="checkbox" checked> Italia</label>
+        <button id="radioSearch" class="toggle">CERCA</button>
+      </div>
+      <div id="radioStatus" class="radio-status"></div>
+      <ol id="radioList" class="pl-list"></ol>
+      <p class="note">Catalogo gratuito di radio-browser.info. &#128274; = stream cifrato (HTTPS) &middot; &#9888; HTTP = stream non cifrato.</p>
     </section>
 
     <!-- Impostazioni: skin e plugin -->

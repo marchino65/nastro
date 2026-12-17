@@ -112,6 +112,24 @@ export interface SkinDraft {
   images: Partial<Record<SkinImageKey, string>>; // data URL PNG
 }
 
+export interface StationInfo {
+  name: string;
+  url: string;
+  country: string;
+  codec: string;
+  bitrate: number;
+  tags: string;
+}
+
+export interface RadioInfo {
+  token: string;
+  name: string;
+  url: string;
+  secure: boolean;
+  bitrateKbps: number;
+  codec: string;
+}
+
 export interface NastroApi {
   openFiles(): Promise<TrackInfo[]>;
   openFolder(): Promise<TrackInfo[]>;
@@ -135,6 +153,13 @@ export interface NastroApi {
   setPluginEnabled(id: string, enabled: boolean): Promise<boolean>;
   getPluginCode(id: string): Promise<string | null>;
   removePlugin(id: string): Promise<boolean>;
+  radioOpen(url: string, name?: string): Promise<RadioInfo | { error: string }>;
+  radioStreamUrl(token: string): string;
+  radioStop(): void;
+  radioSearch(query: string, countryCode: string): Promise<StationInfo[] | { error: string }>;
+  radioFavorites(): Promise<StationInfo[]>;
+  radioSaveFavorites(list: StationInfo[]): Promise<StationInfo[]>;
+  onRadioTitle(cb: (token: string, title: string) => void): void;
   windowMinimize(): void;
   windowClose(): void;
   setAlwaysOnTop(on: boolean): void;

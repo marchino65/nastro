@@ -2,11 +2,12 @@
 import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell, type IpcMainInvokeEvent, type Session } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import { hasAudioExtension, isAllowedCoverUrl, parseM3u, serializeM3u } from '../shared/validate';
+import { hasAudioExtension, isAllowedCoverUrl, isAllowedServiceUrl, parseM3u, serializeM3u } from '../shared/validate';
 import type { TrackInfo } from '../shared/types';
 import { getCover } from './covers';
 import { getEntry, handleMediaRequest, registerPaths, scanFolder } from './media';
 import { setNetSession } from './net-safe';
+import * as radio from './radio';
 import * as pkg from './packages';
 import { editorPickImage, editorSave } from './skin-editor';
 import { loadSessionPaths, loadSettings, saveSessionPaths, saveSettings } from './store';
@@ -57,6 +58,8 @@ async function handleAppRequest(req: Request): Promise<Response> {
   if (url.host !== 'nastro') return new Response('not found', { status: 404 });
   const media = /^\/media\/([0-9a-f-]{36})$/.exec(url.pathname);
   if (media) return handleMediaRequest(req, media[1]!);
+  const stream = /^\/stream\/([0-9a-f-]{36})$/.exec(url.pathname);
+  if (stream) return radio.handleStreamRequest(stream[1]!);
 
   // File statici dell'interfaccia: solo dentro RENDERER_DIR e solo tipi noti.
   const rel = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname.slice(1));
@@ -100,7 +103,7 @@ function hardenNetSession(ses: Session): void {
   ses.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   ses.setPermissionCheckHandler(() => false);
   // Difesa in profondità: anche a livello di sessione solo host in allowlist e solo HTTPS.
-  ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !isAllowedCoverUrl(details.url) }));
+  ses.webRequest.onBeforeRequest((details, cb) => cb({ cancel: !isAllowedServiceUrl(details.url) }));
   ses.webRequest.onBeforeSendHeaders((details, cb) => {
     const headers = { ...details.requestHeaders };
     delete headers.Cookie;
@@ -220,6 +223,28 @@ function registerIpc(): void {
   handle('plugins:setEnabled', (win, id: unknown, enabled: unknown) => (isStr(id, 40) && typeof enabled === 'boolean' ? pkg.setPluginEnabled(win, id, enabled) : false));
   handle('plugins:code', (_win, id: unknown) => (isStr(id, 40) ? pkg.getPluginCode(id) : null));
   handle('plugins:remove', (win, id: unknown) => (isStr(id, 40) ? pkg.removePlugin(win, id) : false));
+
+  handle('radio:open', async (_win, url: unknown, name: unknown) => {
+    try {
+      return await radio.openStation(url, name);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message.slice(0, 200) : 'Stream non raggiungibile' };
+    }
+  });
+  handle('radio:search', async (_win, q: unknown, cc: unknown) => {
+    try {
+      return await radio.searchStations(q, cc);
+    } catch (err) {
+      return { error: err instanceof Error ? err.message.slice(0, 200) : 'Ricerca non riuscita' };
+    }
+  });
+  handle('radio:favorites', () => radio.loadFavorites());
+  handle('radio:saveFavorites', (_win, list: unknown) => radio.saveFavorites(list));
+  ipcMain.on('radio:stop', (e) => {
+    assertTrustedSender(e);
+    radio.stopRadio();
+  });
+  radio.setTitleNotifier((token, title) => mainWindow?.webContents.send('radio:title', token, title));
 
   ipcMain.on('win:minimize', (e) => {
     assertTrustedSender(e);

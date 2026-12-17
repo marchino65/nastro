@@ -174,3 +174,18 @@ input[type=color] { width: 30px; height: 18px; padding: 0; border: 1px solid #00
 .credits code { font-family: var(--font-lcd); color: var(--c-lcdText); background: var(--c-lcdBg); padding: 0 4px; border-radius: 2px; }
 details summary { cursor: pointer; color: var(--c-accent2); font-size: 11px; margin: 6px 0; }
 .license-text { white-space: pre-wrap; font-size: 9px; line-height: 1.35; max-height: 240px; overflow-y: auto; background: var(--c-playlistBg); color: var(--c-text); padding: 6px; border: 1px solid #000a; user-select: text; }
+
+/* Radio */
+.toggles .toggle { padding: 3px 2px; }
+#radioUrl, #radioQuery { flex: 1; background: var(--c-playlistBg); color: var(--c-text); border: 1px solid #000a; border-radius: 2px; padding: 2px 4px; min-width: 0; }
+.radio .panel-head .toggle { flex: none; }
+.mini-check { font-size: 10px; color: var(--c-textDim); align-items: center; white-space: nowrap; }
+.radio-status { font-size: 10px; min-height: 14px; margin-bottom: 4px; color: var(--c-textDim); }
+.radio-status.warn { color: var(--c-accent); }
+.radio-status.err { color: #ff6b6b; }
+.pl-list li .badge { font-size: 9px; color: var(--c-textDim); }
+.pl-list li .badge.http { color: var(--c-accent); }
+.pl-list li .rbtn { background: none; border: 0; color: var(--c-playlistText); cursor: pointer; padding: 0 3px; font-size: 11px; }
+.pl-list li .rbtn:hover { color: var(--c-accent); }
+.pl-list li .rbtn.on { color: var(--c-accent); }
+.pl-list li.empty { color: var(--c-textDim); white-space: normal; }

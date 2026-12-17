@@ -186,6 +186,17 @@ export function isAllowedCoverUrl(raw: string): boolean {
   return false;
 }
 
+/** Servizi web usati dal main: copertine + catalogo Radio Browser (solo HTTPS). */
+export function isAllowedServiceUrl(raw: string): boolean {
+  if (isAllowedCoverUrl(raw)) return true;
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') && /^[a-z0-9-]+\.api\.radio-browser\.info$/.test(u.hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** Escape dei caratteri speciali Lucene usati dalla ricerca MusicBrainz. */
 export function escapeLucene(s: string): string {
   return s.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
