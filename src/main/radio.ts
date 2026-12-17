@@ -9,7 +9,7 @@ import dns from 'node:dns';
 import http from 'node:http';
 import https from 'node:https';
 import type { LookupFunction } from 'node:net';
-import { Readable, Transform } from 'node:stream';
+import { PassThrough, Readable, Transform } from 'node:stream';
 import { app } from 'electron';
 import { promises as fs } from 'node:fs';
 import {
@@ -25,6 +25,7 @@ import {
   type Station,
 } from '../shared/radio';
 import { cleanText } from '../shared/validate';
+import { TsAudioDemuxer, detectSegmentFormat, parseHls, pickVariant, stripId3, type SegmentFormat } from '../shared/hls';
 import { safeFetch } from './net-safe';
 import { dataDir, writeFileAtomic } from './store';
 
@@ -41,10 +42,11 @@ interface StreamEntry {
   url: string;
   type: string;
   info: RadioInfo;
+  hls?: { format: Exclude<SegmentFormat, null> };
 }
 
 const streams = new Map<string, StreamEntry>();
-let active: { token: string; req: http.ClientRequest } | null = null;
+let active: { token: string; stop: () => void } | null = null;
 let notifyTitle: (token: string, title: string) => void = () => undefined;
 
 export function setTitleNotifier(fn: (token: string, title: string) => void): void {
@@ -133,6 +135,10 @@ function request(rawUrl: string, timeoutMs = 12000, hops = 0): Promise<{ res: ht
 }
 
 function readLimited(res: http.IncomingMessage, max: number): Promise<string> {
+  return readLimitedBuf(res, max).then((b) => b.toString('utf8'));
+}
+
+function readLimitedBuf(res: http.IncomingMessage, max: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -145,7 +151,7 @@ function readLimited(res: http.IncomingMessage, max: number): Promise<string> {
       }
       chunks.push(c);
     });
-    res.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    res.on('end', () => resolve(Buffer.concat(chunks)));
     res.on('error', reject);
   });
 }
@@ -156,9 +162,9 @@ export async function openStation(rawUrl: unknown, nameHint: unknown, depth = 0)
   const { res, req, url } = await request(rawUrl);
   const ct = String(res.headers['content-type'] ?? '');
   if (isPlaylistType(ct, url)) {
-    const text = await readLimited(res, 64 * 1024);
+    const text = await readLimited(res, 256 * 1024);
     req.destroy();
-    if (isHlsPlaylist(text)) throw new Error('Gli stream HLS (.m3u8 a segmenti) non sono ancora supportati');
+    if (isHlsPlaylist(text)) return openHls(url, text, nameHint);
     if (depth >= 2) throw new Error('Playlist annidate troppo in profondità');
     const candidates = parseStreamPlaylist(text);
     if (!candidates.length) throw new Error('La playlist non contiene indirizzi di stream validi');
@@ -190,10 +196,148 @@ export async function openStation(rawUrl: unknown, nameHint: unknown, depth = 0)
     bitrateKbps: Number.isFinite(br) && br > 0 && br < 10000 ? Math.round(br) : 0,
     codec: type.replace('audio/', '').toUpperCase(),
   };
+  register({ url, type, info });
+  return info;
+}
+
+function register(entry: StreamEntry): void {
   // Teniamo solo le ultime 20 stazioni aperte
   if (streams.size >= 20) streams.delete(streams.keys().next().value!);
-  streams.set(token, { url, type, info });
+  streams.set(entry.info.token, entry);
+}
+
+// ------------------------------------------------------------- HLS
+
+const HLS_PLAYLIST_MAX = 256 * 1024;
+const HLS_SEGMENT_MAX = 10 * 1024 * 1024;
+
+async function fetchText(url: string): Promise<{ text: string; url: string }> {
+  const { res, req, url: finalUrl } = await request(url, 12000);
+  try {
+    return { text: await readLimited(res, HLS_PLAYLIST_MAX), url: finalUrl };
+  } finally {
+    req.destroy();
+  }
+}
+
+async function fetchBuf(url: string): Promise<Buffer> {
+  const { res, req } = await request(url, 20000);
+  try {
+    return await readLimitedBuf(res, HLS_SEGMENT_MAX);
+  } finally {
+    req.destroy();
+  }
+}
+
+const HLS_TYPES = { ts: 'audio/aac', aac: 'audio/aac', mp3: 'audio/mpeg', fmp4: 'audio/mp4' } as const;
+
+/** Apre uno stream HLS: sceglie la variante audio, controlla cifratura e formato dei segmenti. */
+async function openHls(firstUrl: string, firstText: string, nameHint: unknown): Promise<RadioInfo> {
+  let url = firstUrl;
+  let pl = parseHls(firstText, url);
+  for (let i = 0; pl.kind === 'master' && i < 2; i++) {
+    const v = pickVariant(pl);
+    if (!v) throw new Error('Lo stream HLS non contiene varianti riproducibili');
+    const r = await fetchText(v);
+    url = r.url;
+    pl = parseHls(r.text, url);
+  }
+  if (pl.kind !== 'media') throw new Error('Playlist HLS non valida');
+  if (pl.encrypted) throw new Error('Questo stream HLS è cifrato (DRM) e non può essere riprodotto');
+  if (!pl.segments.length) throw new Error('Lo stream HLS non contiene segmenti');
+  const probeUrl = pl.mapUrl ?? pl.segments[pl.segments.length - 1]!.url;
+  const probe = await fetchBuf(probeUrl);
+  const format = detectSegmentFormat(probe);
+  if (!format) throw new Error('Formato dei segmenti HLS non supportato');
+  let type: string = HLS_TYPES[format];
+  if (format === 'ts') {
+    const d = new TsAudioDemuxer();
+    d.push(probe);
+    if (!d.codec) throw new Error('Nessuna traccia audio AAC/MP3 nello stream HLS');
+    type = d.codec === 'mp3' ? 'audio/mpeg' : 'audio/aac';
+  }
+  const token = randomUUID();
+  const info: RadioInfo = {
+    token,
+    name: cleanText(nameHint, 120) || new URL(firstUrl).hostname,
+    url: firstUrl,
+    secure: firstUrl.startsWith('https:') && url.startsWith('https:'),
+    bitrateKbps: 0,
+    codec: `HLS ${type.replace('audio/', '').toUpperCase()}`,
+  };
+  register({ url, type, info, hls: { format } });
   return info;
+}
+
+/** Scarica i segmenti HLS man mano che escono e li unisce in un unico flusso audio. */
+function hlsResponse(entry: StreamEntry, token: string): Response {
+  const out = new PassThrough({ highWaterMark: 1024 * 1024 });
+  let cancelled = false;
+  const stop = () => {
+    cancelled = true;
+    out.destroy();
+  };
+  active = { token, stop };
+  out.on('close', () => {
+    cancelled = true;
+    if (active?.token === token) active = null;
+  });
+  const format = entry.hls!.format;
+  const demux = new TsAudioDemuxer();
+  let lastTitle = '';
+  const write = async (chunk: Uint8Array) => {
+    if (cancelled || !chunk.length) return;
+    if (!out.write(Buffer.from(chunk))) {
+      await new Promise<void>((r) => {
+        out.once('drain', r);
+        out.once('close', r);
+      });
+    }
+  };
+
+  void (async () => {
+    let lastSeq = -1;
+    let mapSent = false;
+    let failures = 0;
+    while (!cancelled) {
+      let waitS = 2;
+      try {
+        const { text, url } = await fetchText(entry.url);
+        const pl = parseHls(text, url);
+        if (pl.kind !== 'media' || pl.encrypted) break;
+        waitS = Math.min(10, Math.max(1, pl.targetDuration / 2));
+        if (format === 'fmp4' && !mapSent && pl.mapUrl) {
+          await write(await fetchBuf(pl.mapUrl));
+          mapSent = true;
+        }
+        let segs = lastSeq < 0 ? pl.segments.slice(-3) : pl.segments.filter((sg) => sg.seq > lastSeq);
+        segs = segs.slice(0, 10);
+        for (const sg of segs) {
+          if (cancelled) break;
+          const buf = await fetchBuf(sg.url);
+          lastSeq = sg.seq;
+          const { data, title } = stripId3(buf);
+          if (title && title !== lastTitle) {
+            lastTitle = title;
+            notifyTitle(token, title);
+          }
+          if (format === 'ts') for (const part of demux.push(data)) await write(part);
+          else await write(format === 'fmp4' ? buf : data);
+        }
+        failures = 0;
+        if (pl.endList && !segs.length) break;
+      } catch {
+        if (++failures >= 4) break;
+      }
+      await new Promise((r) => setTimeout(r, waitS * 1000));
+    }
+    out.end();
+  })();
+
+  return new Response(Readable.toWeb(out) as unknown as ReadableStream, {
+    status: 200,
+    headers: { 'Content-Type': entry.type, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' },
+  });
 }
 
 /** Handler di app://nastro/stream/<token>: collega lo stream e lo inoltra (senza metadati ICY). */
@@ -201,7 +345,8 @@ export async function handleStreamRequest(token: string): Promise<Response> {
   const entry = streams.get(token);
   if (!entry) return new Response('not found', { status: 404 });
   // Una sola radio alla volta
-  if (active) active.req.destroy();
+  if (active) active.stop();
+  if (entry.hls) return hlsResponse(entry, token);
   let conn: { res: http.IncomingMessage; req: http.ClientRequest };
   try {
     conn = await request(entry.url, 15000);
@@ -209,7 +354,7 @@ export async function handleStreamRequest(token: string): Promise<Response> {
     return new Response('bad gateway', { status: 502 });
   }
   const { res, req } = conn;
-  active = { token, req };
+  active = { token, stop: () => req.destroy() };
   const type = normalizeAudioType(String(res.headers['content-type'] ?? '')) ?? entry.type;
   const metaint = Number(res.headers['icy-metaint'] ?? 0);
   const demux = Number.isInteger(metaint) && metaint > 0 && metaint <= 512 * 1024
@@ -236,7 +381,7 @@ export async function handleStreamRequest(token: string): Promise<Response> {
   strip.on('close', () => {
     clearTimeout(stall);
     req.destroy();
-    if (active?.req === req) active = null;
+    if (active?.token === token) active = null;
   });
   return new Response(Readable.toWeb(strip) as unknown as ReadableStream, {
     status: 200,
@@ -245,7 +390,7 @@ export async function handleStreamRequest(token: string): Promise<Response> {
 }
 
 export function stopRadio(): void {
-  if (active) active.req.destroy();
+  if (active) active.stop();
   active = null;
 }
 

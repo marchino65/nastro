@@ -33,6 +33,7 @@ let favorites: StationInfo[] = [];
 let searchResults: StationInfo[] = [];
 let radioTab: 'fav' | 'search' = 'fav';
 let radioRequest = 0;
+let radioOffset = -1; // posizione iniziale dello stream: il tempo mostrato parte da 00:00
 
 const engine = new AudioEngine();
 const audio = engine.el;
@@ -78,6 +79,11 @@ function setTitle(text: string): void {
 
 function updateTime(): void {
   const d = Number.isFinite(audio.duration) ? audio.duration : playlist[current]?.durationSec ?? 0;
+  if (radioInfo) {
+    if (radioOffset < 0 && !audio.paused && audio.currentTime > 0) radioOffset = audio.currentTime;
+    $('time').textContent = fmtTime(radioOffset < 0 ? 0 : audio.currentTime - radioOffset);
+    return;
+  }
   $('time').textContent = showRemaining && d ? `-${fmtTime(d - audio.currentTime)}` : fmtTime(audio.currentTime);
   if (!seeking && d > 0) ($('seek') as HTMLInputElement).value = String(Math.round((audio.currentTime / d) * 1000));
 }
@@ -262,6 +268,7 @@ async function playStation(st: { url: string; name: string }): Promise<void> {
   }
   radioInfo = r;
   radioTitle = '';
+  radioOffset = -1;
   audio.src = url;
   ($('seek') as HTMLInputElement).disabled = true;
   ($('seek') as HTMLInputElement).value = '0';
