@@ -82,6 +82,11 @@ npm run dist:mac     # macOS (da eseguire su un Mac): crea i .dmg e gli zip per 
 L'eseguibile non è firmato digitalmente: al primo avvio Windows SmartScreen può mostrare
 "Windows ha protetto il PC" → *Ulteriori informazioni* → *Esegui comunque*.
 
+Nastro resta volutamente senza firma: i certificati gratuiti (SignPath) sono riservati ai progetti con licenza
+open source OSI, mentre Nastro vieta l'uso commerciale. Se in futuro si acquista un certificato, basta aggiungerlo
+nei segreti del repository (`WIN_CSC_LINK` = file .pfx in base64, `WIN_CSC_KEY_PASSWORD` = password) e la
+compilazione su GitHub firmerà l'installer da sola.
+
 ### Test
 
 ```powershell

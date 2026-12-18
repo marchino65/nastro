@@ -24,7 +24,13 @@ jobs:
       - run: npm run build
       - run: npm run typecheck
       - run: npm run pack:examples
+      # Firma facoltativa: se un giorno aggiungi un certificato di firma del codice (.pfx in base64)
+      # nei segreti del repository WIN_CSC_LINK e WIN_CSC_KEY_PASSWORD, l'installer viene firmato da solo.
+      # Senza segreti la compilazione procede senza firma, come ora.
       - run: npx electron-builder --win nsis zip --x64 --publish never
+        env:
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
       - name: Pubblica la release
         if: github.event_name == 'release'
         uses: softprops/action-gh-release@v2
