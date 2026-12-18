@@ -24,19 +24,43 @@ copertine scaricate automaticamente da Internet. Progettato con la sicurezza com
 - **Copertine**: prima quella incorporata nei tag, poi download da MusicBrainz + Cover Art Archive
   (gratuito, senza API key), con cache locale. Disattivabile dalle impostazioni.
 - **Skin** (`.nastroskin`) e **plugin visualizzatore** (`.nastroplugin`)
+- **Aggiornamento automatico** da GitHub: all'avvio (disattivabile) o da **? → Controlla aggiornamenti**.
+  Con l'installer Nastro scarica la nuova versione, ne verifica l'impronta SHA-256 e si aggiorna da solo;
+  la versione portatile e quella per Mac mostrano l'avviso con il link alla release
+- **Mini-player** (pulsante ▣ o tasto `M`): una sola riga sempre in primo piano
+- **Icona nell'area di notifica** accanto all'orologio, con play/pausa, avanti, indietro, mini-player ed esci.
+  Opzionale: la ✕ nasconde Nastro nell'icona invece di chiuderlo
+- **Italiano e inglese**: lingua automatica (quella del sistema) o scelta nelle impostazioni
+- **Windows e macOS** (Intel e Apple Silicon)
 - Menu **?** con informazioni, licenza, componenti di terze parti e scorciatoie
 - Tasti multimediali della tastiera e controlli di Windows (Media Session)
 - Scorciatoie: `Spazio` play/pausa · `S` stop · `N`/`P` successivo/precedente · `←`/`→` ±5 s ·
-  `↑`/`↓` volume · `Canc` rimuovi · `Ctrl+A` seleziona tutto · doppio clic sul tempo = tempo rimanente
+  `↑`/`↓` volume · `Canc` rimuovi · `Ctrl+A` seleziona tutto · `M` mini-player · clic sul tempo = tempo rimanente
 
 ## Download
 
-Scarica l'ultima versione dalla pagina **Releases** del repository: installer (`Nastro-Setup-x.y.z.exe`)
-oppure zip portatile da estrarre e avviare (`Nastro.exe`).
+Scarica l'ultima versione dalla pagina **Releases** del repository:
+
+| Sistema | File |
+|---|---|
+| Windows (consigliato, si aggiorna da solo) | `Nastro-Setup-x.y.z.exe` |
+| Windows portatile | `Nastro-x.y.z-win.zip` da estrarre e avviare (`Nastro.exe`) |
+| Mac con chip Apple (M1, M2, M3, M4…) | `Nastro-x.y.z-mac-arm64.dmg` |
+| Mac con processore Intel | `Nastro-x.y.z-mac-x64.dmg` |
+
+### Mac: primo avvio
+
+Nastro per Mac non è firmato con un certificato Apple (costa 99 $ l'anno), quindi macOS lo blocca al primo avvio.
+Apri il `.dmg`, trascina **Nastro** in **Applicazioni**, poi:
+
+1. prova ad aprirlo una volta (macOS dirà che non può verificarlo);
+2. vai in **Impostazioni di Sistema → Privacy e sicurezza**, in fondo premi **Apri comunque** e conferma.
+
+In alternativa, dal Terminale: `xattr -dr com.apple.quarantine /Applications/Nastro.app`
 
 ## Avvio rapido su Windows
 
-**Senza installare nulla**: estrai `Nastro-1.0.0-win-portatile.zip` e avvia `Nastro.exe`.
+**Senza installare nulla**: estrai lo zip portatile e avvia `Nastro.exe`.
 
 ### Dai sorgenti
 
@@ -51,7 +75,8 @@ npm start            # compila e avvia l'app
 ### Creare l'installer
 
 ```powershell
-npm run dist         # crea release\Nastro-Setup-1.0.0.exe (installer) e lo zip portatile
+npm run dist         # Windows: crea release\Nastro-Setup-x.y.z.exe (installer) e lo zip portatile
+npm run dist:mac     # macOS (da eseguire su un Mac): crea i .dmg e gli zip per Intel e Apple Silicon
 ```
 
 L'eseguibile non è firmato digitalmente: al primo avvio Windows SmartScreen può mostrare
@@ -139,6 +164,7 @@ cliccando sul visualizzatore.
 | **Skin** | Solo dati: JSON con schema rigido (campi sconosciuti rifiutati), colori validati con regex (niente CSS injection), immagini ricodificate in PNG. Nessun CSS/HTML/JS dalle skin |
 | **Pacchetti zip** | Niente estrazione dai nomi dell'archivio (zip-slip impossibile) + rifiuto di `..`, percorsi assoluti, backslash, link simbolici, file cifrati, estensioni non ammesse; limiti su numero file, dimensione reale e rapporto di compressione (anti zip-bomb) |
 | **Plugin** | Eseguiti in un **Web Worker isolato**: niente DOM, Node, rete (`fetch`/`XHR`/`WebSocket`/`importScripts` rimossi e bloccati dalla CSP e dal filtro di sessione), niente `eval`. Ricevono solo lo spettro audio, mai nomi o percorsi dei brani. Watchdog che li ferma se si bloccano. Consenso esplicito in una finestra nativa per installare e per attivare; hash SHA-256 verificato a ogni avvio (un plugin modificato su disco non parte) |
+| **Aggiornamenti** | Solo l'API `releases/latest` di questo repository, via HTTPS e con il filtro di sessione; l'installer viene scaricato solo da `github.com/marchino65/nastro/releases/download/…` (e dai server di GitHub a cui reindirizza), con dimensione e **impronta SHA-256** dichiarate da GitHub verificate prima dell'avvio; file scartato se non corrisponde. Nessun dato personale inviato, controllo disattivabile |
 | **Impostazioni** | Validate a ogni lettura/scrittura, scrittura atomica |
 
 `npm audit --omit=dev` → 0 vulnerabilità nel codice distribuito (gli avvisi residui riguardano

@@ -29,7 +29,14 @@ export interface Settings {
   repeat: 'off' | 'all' | 'one';
   alwaysOnTop: boolean;
   enabledPlugins: string[];
+  checkUpdates: boolean; // controlla gli aggiornamenti all'avvio
+  tray: boolean; // icona nell'area di notifica (accanto all'orologio)
+  closeToTray: boolean; // la X nasconde nella tray invece di chiudere
+  miniMode: boolean; // mini-player
+  language: Language;
 }
+
+export type Language = 'auto' | 'it' | 'en';
 
 export const DEFAULT_SETTINGS: Settings = {
   volume: 0.8,
@@ -44,6 +51,11 @@ export const DEFAULT_SETTINGS: Settings = {
   repeat: 'off',
   alwaysOnTop: false,
   enabledPlugins: [],
+  checkUpdates: true,
+  tray: true,
+  closeToTray: false,
+  miniMode: false,
+  language: 'auto',
 };
 
 /** Colori che una skin può definire. Tutti validati come #rrggbb o #rrggbbaa. */
@@ -130,6 +142,18 @@ export interface RadioInfo {
   codec: string;
 }
 
+export type UpdateCheckResult =
+  | { status: 'none'; current: string }
+  | { status: 'error'; current: string }
+  | { status: 'available'; version: string; notes: string; canInstall: boolean; kind: 'nsis' | 'portable' | 'mac' | 'other' };
+
+export type PlayerCommand = 'toggle' | 'stop' | 'next' | 'prev' | 'mini';
+
+export interface PlayerState {
+  title: string;
+  playing: boolean;
+}
+
 export interface NastroApi {
   openFiles(): Promise<TrackInfo[]>;
   openFolder(): Promise<TrackInfo[]>;
@@ -164,4 +188,11 @@ export interface NastroApi {
   windowClose(): void;
   setAlwaysOnTop(on: boolean): void;
   showError(message: string): void;
+  checkUpdate(): Promise<UpdateCheckResult>;
+  installUpdate(): Promise<string | null>;
+  openReleasePage(): void;
+  onUpdateProgress(cb: (pct: number) => void): void;
+  setMiniMode(on: boolean): void;
+  onPlayerCommand(cb: (cmd: PlayerCommand) => void): void;
+  reportPlayerState(state: PlayerState): void;
 }

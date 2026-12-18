@@ -16,8 +16,8 @@
   --c-vizBar: #36d1c4;
   --c-vizPeak: #ff8a1f;
   --c-vizBg: #0a0d0c;
-  --font-lcd: "Lucida Console", Consolas, "Courier New", monospace;
-  --font-ui: "Segoe UI", Tahoma, Verdana, sans-serif;
+  --font-lcd: "Lucida Console", Consolas, Menlo, Monaco, "Courier New", monospace;
+  --font-ui: "Segoe UI", -apple-system, "Helvetica Neue", Tahoma, Verdana, sans-serif;
   --img-panel: none;
   --img-lcd: none;
 }
@@ -189,3 +189,22 @@ details summary { cursor: pointer; color: var(--c-accent2); font-size: 11px; mar
 .pl-list li .rbtn:hover { color: var(--c-accent); }
 .pl-list li .rbtn.on { color: var(--c-accent); }
 .pl-list li.empty { color: var(--c-textDim); white-space: normal; }
+
+/* Aggiornamento */
+.note.warn { color: var(--c-accent); }
+#update h3 { font-size: 13px; text-transform: none; letter-spacing: 0; }
+#optLang { min-width: 220px; }
+
+/* Mini-player: una sola riga con display e comandi, sempre in primo piano */
+body.mini .cover, body.mini #techInfo, body.mini .viz-wrap, body.mini .seek, body.mini .knobs, body.mini .toggles,
+body.mini #btnOpen, body.mini .panel, body.mini .flags, body.mini #btnSettings, body.mini #btnHelp, body.mini .brand-name, body.mini .skin-logo { display: none !important; }
+body.mini .deck { display: flex; align-items: center; gap: 6px; padding: 5px 6px; flex: 1; }
+body.mini .lcd { flex: 1; min-width: 0; padding: 3px 6px; gap: 0; }
+body.mini .lcd-main { gap: 1px; }
+body.mini .lcd-row { gap: 6px; }
+body.mini .time { font-size: 18px; letter-spacing: 1px; }
+body.mini .state { font-size: 11px; width: 11px; }
+body.mini .marquee { font-size: 11px; }
+body.mini .controls { flex: none; }
+body.mini .cbtn { width: 28px; height: 24px; font-size: 12px; }
+body.mini #btnMini { color: var(--c-accent); }

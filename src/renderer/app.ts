@@ -1,11 +1,14 @@
 // Interfaccia di Nastro. Tutto il testo proveniente da file/tag viene inserito con textContent (mai innerHTML).
-import { EQ_BANDS_HZ, EQ_MAX_DB, EQ_MIN_DB, type NastroApi, type RadioInfo, type Settings, type StationInfo, type TrackInfo } from '../shared/types';
+import { EQ_BANDS_HZ, EQ_MAX_DB, EQ_MIN_DB, type NastroApi, type RadioInfo, type Settings, type StationInfo, type TrackInfo, type UpdateCheckResult } from '../shared/types';
 import { AudioEngine, EQ_PRESETS } from './audio';
 import { PluginHost } from './plugin-host';
 import { applySkin, cssVar } from './skin';
 import { SkinEditor } from './skin-editor';
 import { APP_VERSION, CREDITS, ELECTRON_VERSION, LICENSE_TEXT } from './generated/credits';
 import { BuiltinVisualizer, type BuiltinMode, type VizColors } from './visualizer';
+import { getLanguage as getLang, resolveLanguage, setLanguage, t as tr } from '../shared/i18n';
+import { PRESET_NAMES_EN } from '../shared/strings';
+import { applyI18n } from './i18n-dom';
 
 declare global {
   interface Window {
@@ -67,7 +70,10 @@ function persistSession(): void {
 }
 
 // ------------------------------------------------------------- display
+let titleText = '';
 function setTitle(text: string): void {
+  titleText = text;
+  reportState();
   const span = $('title');
   span.textContent = text;
   const box = span.parentElement!;
@@ -88,7 +94,18 @@ function updateTime(): void {
   if (!seeking && d > 0) ($('seek') as HTMLInputElement).value = String(Math.round((audio.currentTime / d) * 1000));
 }
 
+let lastReported = '';
+/** Comunica al processo principale titolo e stato, per il menu e il suggerimento dell'icona nella tray. */
+function reportState(): void {
+  const playing = !audio.paused && !audio.ended;
+  const key = `${playing ? 1 : 0}${titleText}`;
+  if (key === lastReported) return;
+  lastReported = key;
+  api.reportPlayerState({ title: current >= 0 || radioInfo ? titleText : '', playing });
+}
+
 function updateStateIcon(): void {
+  reportState();
   const playing = !audio.paused && !audio.ended;
   $('state').textContent = playing ? '\u25B6' : audio.currentTime > 0 && current >= 0 ? '\u2759\u2759' : '\u25A0';
   $('btnPlay').textContent = playing ? '\u23F8' : '\u25B6';
@@ -103,12 +120,12 @@ function updateFlags(): void {
   $('fRep').textContent = settings.repeat === 'one' ? 'REP1' : 'REP';
   $('tShuf').classList.toggle('on', settings.shuffle);
   $('tRep').classList.toggle('on', settings.repeat !== 'off');
-  $('tRep').textContent = settings.repeat === 'off' ? 'RIPETI: NO' : settings.repeat === 'all' ? 'RIPETI: TUTTO' : 'RIPETI: UNO';
+  $('tRep').textContent = tr(settings.repeat === 'off' ? 'tg.repeatOff' : settings.repeat === 'all' ? 'tg.repeatAll' : 'tg.repeatOne');
   $('tEq').classList.toggle('on', !$('eqPanel').hidden);
   $('tPl').classList.toggle('on', !$('plPanel').hidden);
   $('tRadio').classList.toggle('on', !$('radioPanel').hidden);
   $('eqOn').classList.toggle('on', settings.eqEnabled);
-  $('eqOn').textContent = settings.eqEnabled ? 'ATTIVO' : 'SPENTO';
+  $('eqOn').textContent = tr(settings.eqEnabled ? 'eq.on' : 'eq.off');
 }
 
 async function showCover(t: TrackInfo | undefined): Promise<void> {
@@ -245,19 +262,19 @@ function showRadioTitle(): void {
   if (!radioInfo) return;
   setTitle(radioTitle ? `${radioInfo.name} \u2014 ${radioTitle}` : radioInfo.name);
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: radioTitle || radioInfo.name, artist: radioTitle ? radioInfo.name : 'Radio', album: 'Radio web' });
+    navigator.mediaSession.metadata = new MediaMetadata({ title: radioTitle || radioInfo.name, artist: radioTitle ? radioInfo.name : 'Radio', album: tr('r.webRadio') });
   }
 }
 
 async function playStation(st: { url: string; name: string }): Promise<void> {
   const req = ++radioRequest;
-  setRadioStatus('Connessione in corso\u2026');
-  setTitle(`Connessione a ${st.name || st.url}\u2026`);
+  setRadioStatus(tr('r.connecting'));
+  setTitle(tr('r.connectingTo', { name: st.name || st.url }));
   const r = await api.radioOpen(st.url, st.name);
   if (req !== radioRequest) return;
   if ('error' in r) {
     setRadioStatus(r.error, 'err');
-    setTitle(radioInfo ? radioInfo.name : 'Radio non raggiungibile');
+    setTitle(radioInfo ? radioInfo.name : tr('r.unreachable'));
     return;
   }
   const url = api.radioStreamUrl(r.token);
@@ -275,8 +292,8 @@ async function playStation(st: { url: string; name: string }): Promise<void> {
   showRadioTitle();
   $('techInfo').textContent = `RADIO \u00B7 ${r.bitrateKbps ? `${r.bitrateKbps} kbps` : '--- kbps'} \u00B7 ${r.codec} \u00B7 ${r.secure ? '\u{1F512} HTTPS' : '\u26A0 HTTP'}`;
   ($('radioUrl') as HTMLInputElement).value = r.url;
-  if (r.secure) setRadioStatus(`In onda: ${r.name}`);
-  else setRadioStatus('\u26A0 Stream non cifrato (HTTP): chi controlla la tua rete pu\u00F2 vedere quale radio ascolti. L\u2019audio viene comunque solo riprodotto, mai eseguito.', 'warn');
+  if (r.secure) setRadioStatus(tr('r.onAir', { name: r.name }));
+  else setRadioStatus(tr('r.insecure'), 'warn');
   // Copertina: icona radio
   coverRequest++;
   ($('coverImg') as HTMLImageElement).hidden = true;
@@ -286,7 +303,7 @@ async function playStation(st: { url: string; name: string }): Promise<void> {
   try {
     await engine.play();
   } catch {
-    if (req === radioRequest) setRadioStatus('Impossibile riprodurre questo stream (formato non supportato?)', 'err');
+    if (req === radioRequest) setRadioStatus(tr('r.cannotPlay'), 'err');
   }
 }
 
@@ -314,9 +331,7 @@ function renderRadioList(): void {
   if (!items.length) {
     const li = document.createElement('li');
     li.className = 'empty';
-    li.textContent = radioTab === 'fav'
-      ? 'Nessuna radio nei preferiti. Cercane una con \u201CCerca radio\u201D o incolla un indirizzo e premi \u2605.'
-      : 'Premi CERCA per vedere le radio pi\u00F9 ascoltate, oppure scrivi un nome.';
+    li.textContent = tr(radioTab === 'fav' ? 'r.noFav' : 'r.searchHint');
     frag.append(li);
   }
   items.forEach((st, i) => {
@@ -329,7 +344,7 @@ function renderRadioList(): void {
     const t = document.createElement('span');
     t.className = 't';
     t.textContent = st.name;
-    t.title = `${st.name}\n${[st.country, st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.tags].filter(Boolean).join(' \u00B7 ')}\n${st.url}\n(doppio clic per ascoltare)`;
+    t.title = `${st.name}\n${[st.country, st.codec, st.bitrate ? `${st.bitrate} kbps` : '', st.tags].filter(Boolean).join(' \u00B7 ')}\n${st.url}\n${tr('r.itemHint')}`;
     const badge = document.createElement('span');
     const https = st.url.startsWith('https:');
     badge.className = `badge${https ? '' : ' http'}`;
@@ -337,7 +352,7 @@ function renderRadioList(): void {
     const play = document.createElement('button');
     play.className = 'rbtn';
     play.textContent = '\u25B6';
-    play.title = 'Ascolta';
+    play.title = tr('r.listenBtn');
     play.addEventListener('click', (e) => {
       e.stopPropagation();
       void playStation(st);
@@ -345,7 +360,7 @@ function renderRadioList(): void {
     const fav = document.createElement('button');
     fav.className = `rbtn${isFavorite(st.url) ? ' on' : ''}`;
     fav.textContent = radioTab === 'fav' ? '\u2715' : isFavorite(st.url) ? '\u2605' : '\u2606';
-    fav.title = radioTab === 'fav' ? 'Rimuovi dai preferiti' : 'Preferiti';
+    fav.title = tr(radioTab === 'fav' ? 'r.removeFav' : 'r.fav');
     fav.addEventListener('click', (e) => {
       e.stopPropagation();
       void toggleFavorite(st);
@@ -358,14 +373,14 @@ function renderRadioList(): void {
 }
 
 async function runRadioSearch(): Promise<void> {
-  setRadioStatus('Ricerca in corso\u2026');
+  setRadioStatus(tr('r.searching'));
   const r = await api.radioSearch(($('radioQuery') as HTMLInputElement).value, ($('radioIt') as HTMLInputElement).checked ? 'IT' : '');
   if ('error' in r) {
     setRadioStatus(r.error, 'err');
     return;
   }
   searchResults = r;
-  setRadioStatus(r.length ? `${r.length} radio trovate` : 'Nessuna radio trovata');
+  setRadioStatus(r.length ? tr('r.found', { n: r.length }) : tr('r.noneFound'));
   renderRadioList();
 }
 
@@ -396,10 +411,10 @@ function bindRadio(): void {
   $('radioFav').addEventListener('click', async () => {
     if (radioInfo && !isFavorite(radioInfo.url)) {
       await toggleFavorite({ name: radioInfo.name, url: radioInfo.url, country: '', codec: radioInfo.codec, bitrate: radioInfo.bitrateKbps, tags: '' });
-      if (isFavorite(radioInfo.url)) setRadioStatus(`\u2605 ${radioInfo.name} aggiunta ai preferiti`);
-      else setRadioStatus('Questa radio non pu\u00F2 essere salvata nei preferiti', 'err');
+      if (isFavorite(radioInfo.url)) setRadioStatus(tr('r.favAdded', { name: radioInfo.name }));
+      else setRadioStatus(tr('r.favFailed'), 'err');
     } else if (!radioInfo) {
-      setRadioStatus('Prima ascolta la radio, poi aggiungila ai preferiti con \u2605', 'warn');
+      setRadioStatus(tr('r.favFirst'), 'warn');
     }
   });
   $('radioTabFav').addEventListener('click', () => setRadioTab('fav'));
@@ -446,7 +461,7 @@ function renderPlaylist(): void {
     const tt = document.createElement('span');
     tt.className = 't';
     tt.textContent = name;
-    tt.title = `${name}\n${t.album}\n${t.fileName}\n(doppio clic o Invio per ascoltare)`;
+    tt.title = `${name}\n${t.album}\n${t.fileName}\n${tr('pl.itemHint')}`;
     const d = document.createElement('span');
     d.className = 'd';
     d.textContent = t.durationSec ? fmtTime(t.durationSec) : '';
@@ -454,7 +469,7 @@ function renderPlaylist(): void {
     frag.append(li);
   });
   list.replaceChildren(frag);
-  $('plTotal').textContent = `${playlist.length} brani \u00B7 ${fmtTime(total)}`;
+  $('plTotal').textContent = tr('pl.count', { n: playlist.length, time: fmtTime(total) });
 }
 
 function refreshSelection(): void {
@@ -474,7 +489,7 @@ function removeSelected(): void {
     audio.pause();
     audio.removeAttribute('src');
     audio.load();
-    setTitle('Nessun brano');
+    setTitle(tr('pl.noTrack'));
     void showCover(undefined);
     updateStateIcon();
   }
@@ -566,14 +581,20 @@ function applyEq(): void {
   persistSettings();
 }
 
+function presetLabel(name: string): string {
+  return getLang() === 'en' ? PRESET_NAMES_EN[name] ?? name : name;
+}
+
+let presetsBound = false;
 function setupEqPresets(): void {
   const sel = $('eqPreset') as HTMLSelectElement;
+  sel.replaceChildren();
   const opt0 = document.createElement('option');
   opt0.value = '';
-  opt0.textContent = 'Preset\u2026';
+  opt0.textContent = tr('eq.preset');
   sel.append(opt0);
   // Gruppi nel menu a tendina, nell'ordine di EQ_PRESETS
-  const starts: Record<string, string> = { Rock: 'Generi musicali', 'Bassi +': 'Ascolto e dispositivi', 'Radio Vintage': 'Effetti strani' };
+  const starts: Record<string, string> = { Rock: tr('eq.groupGenres'), 'Bassi +': tr('eq.groupListening'), 'Radio Vintage': tr('eq.groupFx') };
   let target: HTMLElement = sel;
   for (const name of Object.keys(EQ_PRESETS)) {
     const g = starts[name];
@@ -585,9 +606,11 @@ function setupEqPresets(): void {
     }
     const o = document.createElement('option');
     o.value = name;
-    o.textContent = name;
+    o.textContent = presetLabel(name);
     target.append(o);
   }
+  if (presetsBound) return;
+  presetsBound = true;
   sel.addEventListener('change', () => {
     const p = EQ_PRESETS[sel.value];
     if (!p) return;
@@ -704,8 +727,8 @@ async function renderSettings(): Promise<void> {
   const skins = await api.listSkins();
   const sl = $('skinList');
   sl.replaceChildren(
-    pkgRow('Grafite & Ambra (predefinita)', 'integrata', settings.skinId === 'default', [
-      ['USA', async () => {
+    pkgRow(tr('s.defaultSkin'), tr('s.builtin'), settings.skinId === 'default', [
+      [tr('s.use'), async () => {
         settings.skinId = 'default';
         await loadSkin('default');
         persistSettings();
@@ -713,8 +736,8 @@ async function renderSettings(): Promise<void> {
       }, settings.skinId === 'default'],
     ]),
     ...skins.map((s) =>
-      pkgRow(s.name, `${s.author || 'anonimo'} \u00B7 v${s.version}`, settings.skinId === s.id, [
-        ['USA', async () => {
+      pkgRow(s.name, `${s.author || tr('s.anonymous')} \u00B7 v${s.version}`, settings.skinId === s.id, [
+        [tr('s.use'), async () => {
           settings.skinId = s.id;
           await loadSkin(s.id);
           persistSettings();
@@ -739,13 +762,13 @@ async function renderSettings(): Promise<void> {
   if (!plugins.length) {
     const li = document.createElement('li');
     li.className = 'note';
-    li.textContent = 'Nessun plugin installato.';
+    li.textContent = tr('s.noPlugins');
     pl.replaceChildren(li);
   } else {
     pl.replaceChildren(
       ...plugins.map((p) =>
-        pkgRow(p.name, `${p.author || 'anonimo'} \u00B7 v${p.version}`, settings.visualizer === `plugin:${p.id}`, [
-          [p.enabled ? 'ATTIVO' : 'SPENTO', async () => {
+        pkgRow(p.name, `${p.author || tr('s.anonymous')} \u00B7 v${p.version}`, settings.visualizer === `plugin:${p.id}`, [
+          [tr(p.enabled ? 's.on' : 's.off'), async () => {
             if (await api.setPluginEnabled(p.id, !p.enabled)) {
               settings = await api.getSettings();
               if (!p.enabled) settings.visualizer = `plugin:${p.id}`;
@@ -767,6 +790,26 @@ async function renderSettings(): Promise<void> {
   }
   ($('optOnline') as HTMLInputElement).checked = settings.onlineCovers;
   ($('optTop') as HTMLInputElement).checked = settings.alwaysOnTop;
+  ($('optTray') as HTMLInputElement).checked = settings.tray;
+  ($('optCloseTray') as HTMLInputElement).checked = settings.closeToTray;
+  ($('optCloseTray') as HTMLInputElement).disabled = !settings.tray;
+  ($('optUpdates') as HTMLInputElement).checked = settings.checkUpdates;
+  ($('optLang') as HTMLSelectElement).value = settings.language;
+}
+
+function credits(): void {
+  const list = $('creditsList');
+  list.replaceChildren();
+  const credit = (name: string, detail: string) => {
+    const li = document.createElement('li');
+    const b = document.createElement('strong');
+    b.textContent = name;
+    li.append(b, document.createTextNode(` \u2014 ${detail}`));
+    list.append(li);
+  };
+  credit('Electron', `${ELECTRON_VERSION} \u00B7 MIT`);
+  credit('Chromium', tr('a.chromium'));
+  for (const c of CREDITS) credit(c.name, `${c.version} \u00B7 ${c.license}`);
 }
 
 // ------------------------------------------------------------- eventi
@@ -943,19 +986,9 @@ function bindUi(): void {
   $('skinEditor').addEventListener('click', () => void editor.open());
 
   // Menu "?" e finestra Informazioni
-  $('aboutVersion').textContent = `Versione ${APP_VERSION} \u00B7 Electron ${ELECTRON_VERSION}`;
+  $('aboutVersion').textContent = tr('a.version', { version: APP_VERSION, electron: ELECTRON_VERSION });
   $('licenseText').textContent = LICENSE_TEXT;
-  const credits = $('creditsList');
-  const credit = (name: string, detail: string) => {
-    const li = document.createElement('li');
-    const b = document.createElement('strong');
-    b.textContent = name;
-    li.append(b, document.createTextNode(` \u2014 ${detail}`));
-    credits.append(li);
-  };
-  credit('Electron', `${ELECTRON_VERSION} \u00B7 MIT`);
-  credit('Chromium', 'BSD-3-Clause e altre licenze (LICENSES.chromium.html)');
-  for (const c of CREDITS) credit(c.name, `${c.version} \u00B7 ${c.license}`);
+  credits();
   const menu = $('helpMenu');
   $('btnHelp').addEventListener('click', (e) => {
     e.stopPropagation();
@@ -993,6 +1026,40 @@ function bindUi(): void {
     settings.onlineCovers = ($('optOnline') as HTMLInputElement).checked;
     persistSettings();
     if (settings.onlineCovers) void showCover(playlist[current]);
+  });
+  $('optTray').addEventListener('change', () => {
+    settings.tray = ($('optTray') as HTMLInputElement).checked;
+    if (!settings.tray) settings.closeToTray = false;
+    persistSettings();
+    void renderSettings();
+  });
+  $('optCloseTray').addEventListener('change', () => {
+    settings.closeToTray = ($('optCloseTray') as HTMLInputElement).checked;
+    persistSettings();
+  });
+  $('optUpdates').addEventListener('change', () => {
+    settings.checkUpdates = ($('optUpdates') as HTMLInputElement).checked;
+    persistSettings();
+  });
+  $('optLang').addEventListener('change', () => {
+    const v = ($('optLang') as HTMLSelectElement).value;
+    settings.language = v === 'it' || v === 'en' ? v : 'auto';
+    persistSettings();
+    applyLanguage();
+  });
+  $('updateNow').addEventListener('click', () => void checkUpdates(true));
+  $('menuUpdate').addEventListener('click', () => {
+    $('helpMenu').hidden = true;
+    void checkUpdates(true);
+  });
+  bindUpdateUi();
+  $('btnMini').addEventListener('click', () => setMini(!settings.miniMode));
+  api.onPlayerCommand((cmd) => {
+    if (cmd === 'toggle') togglePlay();
+    else if (cmd === 'stop') stop();
+    else if (cmd === 'next') void next();
+    else if (cmd === 'prev') void prev();
+    else if (cmd === 'mini') setMini(!settings.miniMode);
   });
   $('optTop').addEventListener('change', () => {
     settings.alwaysOnTop = ($('optTop') as HTMLInputElement).checked;
@@ -1048,9 +1115,13 @@ function bindUi(): void {
         break;
       }
       case 'Delete': removeSelected(); break;
+      case 'm': case 'M':
+        if (!e.ctrlKey && !e.altKey) setMini(!settings.miniMode);
+        break;
       case 'Escape':
         $('settings').hidden = true;
         $('about').hidden = true;
+        $('update').hidden = true;
         $('helpMenu').hidden = true;
         break;
       case 'a': case 'A':
@@ -1067,14 +1138,14 @@ function bindUi(): void {
   audio.addEventListener('pause', updateStateIcon);
   audio.addEventListener('ended', () => {
     if (radioInfo) {
-      setRadioStatus('Lo stream si \u00E8 interrotto. Premi \u25B6 per ricollegarti.', 'err');
+      setRadioStatus(tr('r.ended'), 'err');
       updateStateIcon();
       return;
     }
     void next(true);
   });
   audio.addEventListener('error', () => {
-    if (radioInfo && audio.getAttribute('src')) setRadioStatus('Errore di riproduzione dello stream. Premi \u25B6 per riprovare.', 'err');
+    if (radioInfo && audio.getAttribute('src')) setRadioStatus(tr('r.playError'), 'err');
     updateStateIcon();
   });
 
@@ -1090,6 +1161,9 @@ function bindUi(): void {
 // ------------------------------------------------------------- avvio
 async function main(): Promise<void> {
   settings = await api.getSettings();
+  setLanguage(resolveLanguage(settings.language, navigator.language));
+  applyI18n();
+  setTitle(tr('pl.dropHere'));
   engine.setVolume(settings.volume);
   engine.setBalance(settings.balance);
   engine.setEq(settings.eqEnabled, settings.eqPreampDb, settings.eqGainsDb);
@@ -1108,6 +1182,108 @@ async function main(): Promise<void> {
   const restored = await api.restoreSession();
   playlist = restored;
   renderPlaylist();
+  if (settings.miniMode) setMini(true);
+  if (settings.checkUpdates) window.setTimeout(() => void checkUpdates(false), 4000);
+}
+
+// ------------------------------------------------------------- lingua, mini-player, aggiornamenti
+/** Cambia la lingua dell'interfaccia senza interrompere la musica. */
+function applyLanguage(): void {
+  setLanguage(resolveLanguage(settings.language, navigator.language));
+  applyI18n();
+  const sel = $('eqPreset') as HTMLSelectElement;
+  const value = sel.value;
+  setupEqPresets();
+  sel.value = value;
+  updateFlags();
+  renderPlaylist();
+  renderRadioList();
+  void renderSettings();
+  $('aboutVersion').textContent = tr('a.version', { version: APP_VERSION, electron: ELECTRON_VERSION });
+  credits();
+  if (radioInfo) showRadioTitle();
+  else if (current < 0) setTitle(tr('pl.dropHere'));
+  if (!$('update').hidden && lastUpdate) showUpdate(lastUpdate);
+}
+
+function setMini(on: boolean): void {
+  settings.miniMode = on;
+  document.body.classList.toggle('mini', on);
+  $('btnMini').title = tr(on ? 'ui.miniExit' : 'ui.mini');
+  if (on) {
+    for (const id of ['settings', 'about', 'update', 'editor', 'helpMenu']) $(id).hidden = true;
+  }
+  api.setMiniMode(on);
+  persistSettings();
+  // Il titolo scorrevole va ricalcolato con la nuova larghezza.
+  window.setTimeout(() => setTitle(titleText), 150);
+}
+
+let lastUpdate: Extract<UpdateCheckResult, { status: 'available' }> | null = null;
+let updateBusy = false;
+
+function showUpdate(u: Extract<UpdateCheckResult, { status: 'available' }>): void {
+  lastUpdate = u;
+  if (settings.miniMode) setMini(false);
+  $('updateHead').textContent = tr('u.available', { version: u.version });
+  $('updateCurrent').textContent = tr('u.current', { version: APP_VERSION });
+  $('updateNotes').textContent = u.notes;
+  $('updateNotesBox').hidden = !u.notes;
+  const manual = $('updateManual');
+  manual.hidden = u.canInstall;
+  manual.textContent = u.kind === 'portable' ? tr('u.manualPortable') : u.kind === 'mac' ? tr('u.manualMac') : u.kind === 'nsis' ? tr('u.noDigest') : tr('u.manualOther');
+  $('updateInstall').hidden = !u.canInstall;
+  $('updateStatus').textContent = '';
+  $('updateStatus').className = 'radio-status';
+  $('settings').hidden = true;
+  $('about').hidden = true;
+  $('update').hidden = false;
+}
+
+async function checkUpdates(manual: boolean): Promise<void> {
+  const r = await api.checkUpdate();
+  if (r.status === 'available') showUpdate(r);
+  else if (manual) {
+    $('settings').hidden = true;
+    $('about').hidden = true;
+    lastUpdate = null;
+    $('updateHead').textContent = r.status === 'none' ? tr('u.upToDate', { version: r.current }) : tr('u.offline');
+    $('updateCurrent').textContent = '';
+    $('updateManual').hidden = true;
+    $('updateNotesBox').hidden = true;
+    $('updateInstall').hidden = true;
+    $('updateStatus').textContent = '';
+    $('update').hidden = false;
+  }
+}
+
+function bindUpdateUi(): void {
+  const status = (text: string, kind: '' | 'err' = '') => {
+    $('updateStatus').textContent = text;
+    $('updateStatus').className = `radio-status${kind ? ` ${kind}` : ''}`;
+  };
+  api.onUpdateProgress((pct) => status(pct >= 100 ? tr('u.installing') : tr('u.downloading', { pct })));
+  $('updateInstall').addEventListener('click', async () => {
+    if (updateBusy) return;
+    updateBusy = true;
+    ($('updateInstall') as HTMLButtonElement).disabled = true;
+    status(tr('u.downloading', { pct: 0 }));
+    const err = await api.installUpdate();
+    updateBusy = false;
+    ($('updateInstall') as HTMLButtonElement).disabled = false;
+    if (!err) {
+      status(tr('u.installing'));
+      return;
+    }
+    const key = (['unavailable', 'busy', 'blocked', 'download', 'size', 'hash'] as const).find((k) => k === err) ?? 'download';
+    status(tr(`u.err.${key}`), 'err');
+  });
+  $('updatePage').addEventListener('click', () => api.openReleasePage());
+  const close = () => {
+    if (!updateBusy) $('update').hidden = true;
+  };
+  $('updateLater').addEventListener('click', close);
+  $('updateClose').addEventListener('click', close);
 }
 
 void main();

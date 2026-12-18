@@ -10,6 +10,10 @@ export function setNetSession(s: Session): void {
   netSession = s;
 }
 
+export function getNetSession(): Session | null {
+  return netSession;
+}
+
 export const USER_AGENT = `NastroPlayer/${app.getVersion()} (desktop music player)`;
 
 export interface SafeFetchOptions {

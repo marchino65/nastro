@@ -6,6 +6,7 @@
 //  - riceve SOLO i dati dello spettro/forma d'onda e disegna su un OffscreenCanvas;
 //  - un watchdog termina il worker se smette di rispondere o se lancia errori ripetuti.
 import type { VizColors } from './visualizer';
+import { t } from '../shared/i18n';
 
 const PRELUDE = `"use strict";
 (() => {
@@ -87,12 +88,12 @@ export class PluginHost {
       } else if (m.type === 'error') {
         this.busy = false;
         this.errors++;
-        if (!this.ready || this.errors > 20) this.fail(`Il plugin ha generato un errore: ${String(m.message).slice(0, 200)}`);
+        if (!this.ready || this.errors > 20) this.fail(t('ph.error', { msg: String(m.message).slice(0, 200) }));
       }
     };
     w.onerror = (e) => {
       e.preventDefault();
-      this.fail(`Il plugin non può essere eseguito: ${String(e.message).slice(0, 200)}`);
+      this.fail(t('ph.cannotRun', { msg: String(e.message).slice(0, 200) }));
     };
     const off = canvas.transferControlToOffscreen();
     w.postMessage({ type: 'init', canvas: off }, [off]);
@@ -103,7 +104,7 @@ export class PluginHost {
     if (!this.worker) return;
     const now = performance.now();
     if (this.busy) {
-      if (now - this.lastAck > 3000) this.fail('Il plugin non risponde ed è stato fermato.');
+      if (now - this.lastAck > 3000) this.fail(t('ph.hung'));
       return;
     }
     const f = freq.slice(0, 1024);

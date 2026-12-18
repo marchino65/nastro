@@ -1,9 +1,12 @@
 // Processo principale di Nastro: finestra, protocolli, IPC e hardening di Electron.
-import { app, BrowserWindow, dialog, ipcMain, protocol, session, shell, type IpcMainInvokeEvent, type Session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, Menu, protocol, session, shell, type IpcMainInvokeEvent, type Session } from 'electron';
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
 import { hasAudioExtension, isAllowedCoverUrl, isAllowedServiceUrl, parseM3u, serializeM3u } from '../shared/validate';
-import type { TrackInfo } from '../shared/types';
+import type { PlayerCommand, Settings, TrackInfo } from '../shared/types';
+import { resolveLanguage, setLanguage, t } from '../shared/i18n';
+import * as tray from './tray';
+import * as updater from './updater';
 import { getCover } from './covers';
 import { getEntry, handleMediaRequest, registerPaths, scanFolder } from './media';
 import { setNetSession } from './net-safe';
@@ -44,6 +47,43 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 let mainWindow: BrowserWindow | null = null;
+let currentSettings: Settings | null = null;
+let quitting = false;
+let miniMode = false;
+let normalBounds: Electron.Rectangle | null = null;
+
+const MINI_HEIGHT = 96;
+
+function applySettings(s: Settings): void {
+  const prevLang = currentSettings?.language;
+  currentSettings = s;
+  setLanguage(resolveLanguage(s.language, app.getLocale()));
+  tray.setTrayEnabled(s.tray);
+  if (prevLang !== s.language) tray.updateTray();
+}
+
+function sendCommand(cmd: PlayerCommand): void {
+  mainWindow?.webContents.send('player:command', cmd);
+}
+
+function setMiniMode(on: boolean): void {
+  const win = mainWindow;
+  if (!win || on === miniMode) return;
+  miniMode = on;
+  if (on) {
+    normalBounds = win.getBounds();
+    win.setMinimumSize(300, MINI_HEIGHT);
+    win.setMaximumSize(900, MINI_HEIGHT);
+    win.setBounds({ x: normalBounds.x, y: normalBounds.y, width: Math.max(300, Math.min(normalBounds.width, 440)), height: MINI_HEIGHT });
+    win.setAlwaysOnTop(true);
+  } else {
+    win.setMaximumSize(900, 10000);
+    win.setMinimumSize(440, 300);
+    if (normalBounds) win.setBounds(normalBounds);
+    win.setAlwaysOnTop(currentSettings?.alwaysOnTop ?? false);
+  }
+  tray.updateTray();
+}
 
 // ------------------------------------------------------------- protocollo app://
 
@@ -134,7 +174,7 @@ async function withErrorBox<R>(title: string, fn: () => Promise<R>, fallback: R)
   try {
     return await fn();
   } catch (err) {
-    dialog.showErrorBox(title, err instanceof Error ? err.message.slice(0, 500) : 'Errore sconosciuto');
+    dialog.showErrorBox(title, err instanceof Error ? err.message.slice(0, 500) : t('err.unknown'));
     return fallback;
   }
 }
@@ -145,7 +185,7 @@ const isTokenList = (v: unknown): v is string[] => Array.isArray(v) && v.length 
 function registerIpc(): void {
   handle('tracks:openFiles', async (win) => {
     const r = await dialog.showOpenDialog(win, {
-      title: 'Aggiungi brani',
+      title: t('dlg.addTracks'),
       properties: ['openFile', 'multiSelections'],
       filters: [{ name: 'Audio', extensions: ['mp3', 'flac', 'ogg', 'oga', 'opus', 'wav', 'm4a', 'aac', 'webm'] }],
     });
@@ -153,7 +193,7 @@ function registerIpc(): void {
   });
 
   handle('tracks:openFolder', async (win) => {
-    const r = await dialog.showOpenDialog(win, { title: 'Aggiungi cartella', properties: ['openDirectory'] });
+    const r = await dialog.showOpenDialog(win, { title: t('dlg.addFolder'), properties: ['openDirectory'] });
     if (r.canceled || !r.filePaths[0]) return [];
     return registerPaths(await scanFolder(r.filePaths[0]));
   });
@@ -182,7 +222,7 @@ function registerIpc(): void {
 
   handle('playlist:save', async (win, tokens: unknown) => {
     if (!isTokenList(tokens)) return false;
-    const r = await dialog.showSaveDialog(win, { title: 'Salva playlist', defaultPath: 'playlist.m3u8', filters: [{ name: 'Playlist M3U8', extensions: ['m3u8'] }] });
+    const r = await dialog.showSaveDialog(win, { title: t('dlg.savePlaylist'), defaultPath: 'playlist.m3u8', filters: [{ name: 'Playlist M3U8', extensions: ['m3u8'] }] });
     if (r.canceled || !r.filePath) return false;
     const entries = tokens.map(getEntry).filter((e): e is NonNullable<typeof e> => !!e)
       .map((e) => ({ path: e.path, title: [e.info.artist, e.info.title].filter(Boolean).join(' - '), durationSec: e.info.durationSec }));
@@ -191,7 +231,7 @@ function registerIpc(): void {
   });
 
   handle('playlist:load', async (win) => {
-    const r = await dialog.showOpenDialog(win, { title: 'Apri playlist', properties: ['openFile'], filters: [{ name: 'Playlist', extensions: ['m3u', 'm3u8'] }] });
+    const r = await dialog.showOpenDialog(win, { title: t('dlg.openPlaylist'), properties: ['openFile'], filters: [{ name: 'Playlist', extensions: ['m3u', 'm3u8'] }] });
     if (r.canceled || !r.filePaths[0]) return [];
     const file = r.filePaths[0];
     const st = await fs.stat(file);
@@ -208,18 +248,39 @@ function registerIpc(): void {
   });
 
   handle('settings:get', () => loadSettings());
-  handle('settings:save', (_win, s: unknown) => saveSettings(s));
+  handle('settings:save', async (_win, s: unknown) => {
+    const clean = await saveSettings(s);
+    applySettings(clean);
+    return clean;
+  });
+
+  handle('update:check', () => updater.checkForUpdate());
+  handle('update:install', () => updater.downloadAndInstall((pct) => mainWindow?.webContents.send('update:progress', pct)));
+  ipcMain.on('update:openPage', (e) => {
+    assertTrustedSender(e);
+    void updater.openReleasePage();
+  });
+  ipcMain.on('win:mini', (e, on: unknown) => {
+    assertTrustedSender(e);
+    setMiniMode(on === true);
+  });
+  ipcMain.on('player:state', (e, st: unknown) => {
+    assertTrustedSender(e);
+    if (typeof st !== 'object' || st === null) return;
+    const { title, playing } = st as Record<string, unknown>;
+    tray.updateTray({ title: typeof title === 'string' ? title.slice(0, 200) : '', playing: playing === true });
+  });
 
   handle('skins:list', () => pkg.listSkins());
   handle('skins:get', (_win, id: unknown) => (isStr(id, 40) ? pkg.getSkin(id) : null));
-  handle('skins:install', (win) => withErrorBox('Skin non valida', () => pkg.installSkins(win), null));
-  handle('editor:pickImage', (win) => withErrorBox('Immagine non valida', () => editorPickImage(win), null));
+  handle('skins:install', (win) => withErrorBox(t('err.skinInvalid'), () => pkg.installSkins(win), null));
+  handle('editor:pickImage', (win) => withErrorBox(t('err.imageInvalid'), () => editorPickImage(win), null));
   handle('editor:save', (win, draft: unknown, mode: unknown) =>
-    withErrorBox('Skin non valida', () => editorSave(win, draft, mode === 'export' ? 'export' : 'install'), null));
+    withErrorBox(t('err.skinInvalid'), () => editorSave(win, draft, mode === 'export' ? 'export' : 'install'), null));
   handle('skins:remove', (win, id: unknown) => (isStr(id, 40) ? pkg.removeSkin(win, id) : false));
 
   handle('plugins:list', () => pkg.listPlugins());
-  handle('plugins:install', (win) => withErrorBox('Plugin non valido', () => pkg.installPlugin(win), null));
+  handle('plugins:install', (win) => withErrorBox(t('err.pluginInvalid'), () => pkg.installPlugin(win), null));
   handle('plugins:setEnabled', (win, id: unknown, enabled: unknown) => (isStr(id, 40) && typeof enabled === 'boolean' ? pkg.setPluginEnabled(win, id, enabled) : false));
   handle('plugins:code', (_win, id: unknown) => (isStr(id, 40) ? pkg.getPluginCode(id) : null));
   handle('plugins:remove', (win, id: unknown) => (isStr(id, 40) ? pkg.removePlugin(win, id) : false));
@@ -228,14 +289,14 @@ function registerIpc(): void {
     try {
       return await radio.openStation(url, name);
     } catch (err) {
-      return { error: err instanceof Error ? err.message.slice(0, 200) : 'Stream non raggiungibile' };
+      return { error: err instanceof Error ? err.message.slice(0, 200) : t('err.streamUnreachable') };
     }
   });
   handle('radio:search', async (_win, q: unknown, cc: unknown) => {
     try {
       return await radio.searchStations(q, cc);
     } catch (err) {
-      return { error: err instanceof Error ? err.message.slice(0, 200) : 'Ricerca non riuscita' };
+      return { error: err instanceof Error ? err.message.slice(0, 200) : t('err.searchFailed') };
     }
   });
   handle('radio:favorites', () => radio.loadFavorites());
@@ -256,7 +317,7 @@ function registerIpc(): void {
   });
   ipcMain.on('win:alwaysOnTop', (e, on: unknown) => {
     assertTrustedSender(e);
-    mainWindow?.setAlwaysOnTop(on === true);
+    if (!miniMode) mainWindow?.setAlwaysOnTop(on === true);
   });
   ipcMain.on('ui:error', (e, msg: unknown) => {
     assertTrustedSender(e);
@@ -272,6 +333,7 @@ function registerIpc(): void {
 async function createWindow(uiSession: Session): Promise<void> {
   const settings = await loadSettings();
   mainWindow = new BrowserWindow({
+    icon: process.platform === 'darwin' ? undefined : path.join(__dirname, 'assets', 'tray@2x.png'),
     width: 440,
     height: 760,
     minWidth: 440,
@@ -304,6 +366,15 @@ async function createWindow(uiSession: Session): Promise<void> {
   mainWindow.on('closed', () => {
     mainWindow = null;
   });
+  // Con "chiudi nella tray" la X nasconde la finestra; si esce dal menu dell'icona.
+  mainWindow.on('close', (e) => {
+    if (!quitting && currentSettings?.closeToTray && tray.hasTray()) {
+      e.preventDefault();
+      mainWindow?.hide();
+    }
+  });
+  mainWindow.on('show', () => tray.updateTray());
+  mainWindow.on('hide', () => tray.updateTray());
   await mainWindow.loadURL(`${APP_ORIGIN}/index.html`);
 
   // Solo in sviluppo: log della console e screenshot automatico per i test di fumo.
@@ -345,14 +416,14 @@ app.on('web-contents-created', (_e, contents) => {
   contents.on('will-attach-webview', (e) => e.preventDefault());
 });
 
-app.on('second-instance', () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
-});
+app.on('second-instance', () => tray.showWindow());
 
+app.on('before-quit', () => {
+  quitting = true;
+});
 app.on('window-all-closed', () => app.quit());
+// macOS: clic sull'icona nel Dock con la finestra nascosta.
+app.on('activate', () => tray.showWindow());
 
 app.whenReady().then(async () => {
   const uiSession = session.fromPartition('nastro-ui', { cache: false });
@@ -364,6 +435,14 @@ app.whenReady().then(async () => {
   session.defaultSession.webRequest.onBeforeRequest((_d, cb) => cb({ cancel: true }));
   session.defaultSession.setSpellCheckerEnabled(false);
   netSession.setSpellCheckerEnabled(false);
+  // macOS: menu dell'applicazione minimo (Esci con Cmd+Q, copia/incolla nei campi di testo).
+  if (process.platform === 'darwin') {
+    Menu.setApplicationMenu(Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]));
+  } else {
+    Menu.setApplicationMenu(null);
+  }
   registerIpc();
+  tray.initTray({ window: () => mainWindow, send: sendCommand, isMini: () => miniMode });
+  applySettings(await loadSettings());
   await createWindow(uiSession);
 });

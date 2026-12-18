@@ -4,6 +4,7 @@
 // Questo rende impossibile lo zip-slip; i controlli sui nomi sono una difesa in più.
 import yauzl from 'yauzl';
 import { isSafeArchiveEntryName } from '../shared/validate';
+import { t } from '../shared/i18n';
 
 export interface ArchiveLimits {
   maxEntries: number;
@@ -24,7 +25,7 @@ export const DEFAULT_LIMITS: ArchiveLimits = {
 function openZip(buf: Buffer): Promise<yauzl.ZipFile> {
   return new Promise((resolve, reject) => {
     yauzl.fromBuffer(buf, { lazyEntries: true, validateEntrySizes: true, strictFileNames: true, decodeStrings: true }, (err, zip) => {
-      if (err || !zip) reject(err ?? new Error('zip non valido'));
+      if (err || !zip) reject(err ?? new Error(t('zip.invalid')));
       else resolve(zip);
     });
   });
@@ -45,31 +46,31 @@ export async function readZipSafely(buf: Buffer, limits: ArchiveLimits = DEFAULT
       zip.close();
       reject(new Error(msg));
     };
-    zip.on('error', (e: Error) => fail(`zip corrotto: ${e.message}`));
+    zip.on('error', (e: Error) => fail(t('zip.corrupt', { msg: e.message })));
     zip.on('end', () => resolve());
     zip.on('entry', (entry: yauzl.Entry) => {
       count++;
-      if (count > limits.maxEntries) return fail('troppi file nell\'archivio');
+      if (count > limits.maxEntries) return fail(t('zip.tooMany'));
       const name = entry.fileName;
-      if (!isSafeArchiveEntryName(name)) return fail(`nome file non sicuro nell'archivio: ${name.slice(0, 80)}`);
+      if (!isSafeArchiveEntryName(name)) return fail(t('zip.badName', { name: name.slice(0, 80) }));
       // Attributi Unix: rifiuta link simbolici e file speciali
       const unixMode = (entry.externalFileAttributes >>> 16) & 0xffff;
       const type = unixMode & 0o170000;
-      if (type !== 0 && type !== 0o100000 && type !== 0o040000) return fail(`tipo di file non ammesso: ${name.slice(0, 80)}`);
+      if (type !== 0 && type !== 0o100000 && type !== 0o040000) return fail(t('zip.badType', { name: name.slice(0, 80) }));
       if (name.endsWith('/')) {
         zip.readEntry();
         return;
       }
-      if (entry.isEncrypted()) return fail('archivi cifrati non supportati');
+      if (entry.isEncrypted()) return fail(t('zip.encrypted'));
       const lower = name.toLowerCase();
-      if (!limits.allowedExtensions.some((e) => lower.endsWith(e))) return fail(`estensione non ammessa: ${name.slice(0, 80)}`);
-      if (entry.uncompressedSize > limits.maxEntryBytes) return fail(`file troppo grande: ${name.slice(0, 80)}`);
-      if (entry.compressedSize > 0 && entry.uncompressedSize / entry.compressedSize > limits.maxRatio) return fail('rapporto di compressione sospetto (zip bomb?)');
+      if (!limits.allowedExtensions.some((e) => lower.endsWith(e))) return fail(t('zip.badExt', { name: name.slice(0, 80) }));
+      if (entry.uncompressedSize > limits.maxEntryBytes) return fail(t('zip.fileTooBig', { name: name.slice(0, 80) }));
+      if (entry.compressedSize > 0 && entry.uncompressedSize / entry.compressedSize > limits.maxRatio) return fail(t('zip.ratio'));
       total += entry.uncompressedSize;
-      if (total > limits.maxTotalBytes) return fail('archivio troppo grande una volta decompresso');
+      if (total > limits.maxTotalBytes) return fail(t('zip.tooBig'));
 
       zip.openReadStream(entry, (err, stream) => {
-        if (err || !stream) return fail('impossibile leggere una voce dell\'archivio');
+        if (err || !stream) return fail(t('zip.readEntry'));
         const chunks: Buffer[] = [];
         let size = 0;
         stream.on('data', (c: Buffer) => {
@@ -77,14 +78,14 @@ export async function readZipSafely(buf: Buffer, limits: ArchiveLimits = DEFAULT
           // Non ci fidiamo della dimensione dichiarata: contiamo i byte reali
           if (size > limits.maxEntryBytes) {
             stream.destroy();
-            fail(`file troppo grande: ${name.slice(0, 80)}`);
+            fail(t('zip.fileTooBig', { name: name.slice(0, 80) }));
             return;
           }
           chunks.push(c);
         });
-        stream.on('error', () => fail('errore di decompressione'));
+        stream.on('error', () => fail(t('zip.inflate')));
         stream.on('end', () => {
-          if (files.has(name)) return fail('voce duplicata nell\'archivio');
+          if (files.has(name)) return fail(t('zip.duplicate'));
           files.set(name, Buffer.concat(chunks));
           zip.readEntry();
         });
@@ -101,6 +102,6 @@ export async function readZipSafely(buf: Buffer, limits: ArchiveLimits = DEFAULT
     for (const [k, v] of files) stripped.set(k.slice(k.indexOf('/') + 1), v);
     return stripped;
   }
-  if ([...files.keys()].some((n) => n.includes('/'))) throw new Error('struttura dell\'archivio non valida: usa una sola cartella radice');
+  if ([...files.keys()].some((n) => n.includes('/'))) throw new Error(t('zip.structure'));
   return files;
 }

@@ -2,15 +2,11 @@
 // Il renderer prepara solo una bozza: validazione e ricodifica delle immagini avvengono nel main.
 import { SKIN_COLOR_KEYS, SKIN_FONTS, SKIN_IMAGE_KEYS, type NastroApi, type SkinColorKey, type SkinData, type SkinDraft, type SkinFont, type SkinImageKey } from '../shared/types';
 import { applySkin } from './skin';
+import { t } from '../shared/i18n';
 
-const LABELS: Record<SkinColorKey, string> = {
-  panel: 'Pannello', panelEdge: 'Bordo e ombre', text: 'Testo', textDim: 'Testo secondario',
-  lcdBg: 'Sfondo display', lcdText: 'Testo display', accent: 'Accento', accent2: 'Accento 2',
-  button: 'Pulsanti', buttonText: 'Testo pulsanti', playlistBg: 'Sfondo playlist', playlistText: 'Testo playlist',
-  playlistSelected: 'Selezione playlist', vizBar: 'Barre visualizzatore', vizPeak: 'Picchi visualizzatore', vizBg: 'Sfondo visualizzatore',
-};
-const IMAGE_LABELS: Record<SkinImageKey, string> = { panelTexture: 'Sfondo pannello', lcdTexture: 'Sfondo display', logo: 'Logo (barra del titolo)' };
-const FONT_LABELS: Record<SkinFont, string> = { pixel: 'Pixel / console', mono: 'Monospazio', sans: 'Moderno', serif: 'Classico (serif)' };
+const label = (k: SkinColorKey) => t(`ed.c.${k}`);
+const imageLabel = (k: SkinImageKey) => t(`ed.i.${k}`);
+const fontLabel = (k: SkinFont) => t(`ed.f.${k}`);
 
 export const DEFAULT_COLORS: Record<SkinColorKey, string> = {
   panel: '#2a2d34', panelEdge: '#121318', text: '#d9dce3', textDim: '#8a8f9c', lcdBg: '#0d1210', lcdText: '#ffb347',
@@ -83,7 +79,7 @@ export class SkinEditor {
   }
 
   private blank(): SkinDraft {
-    return { id: 'mia-skin', name: 'La mia skin', author: '', version: '1.0.0', font: 'pixel', colors: { ...DEFAULT_COLORS }, images: {} };
+    return { id: 'mia-skin', name: t('ed.newName'), author: '', version: '1.0.0', font: 'pixel', colors: { ...DEFAULT_COLORS }, images: {} };
   }
 
   private preview(): void {
@@ -102,7 +98,7 @@ export class SkinEditor {
       o.textContent = label;
       sel.append(o);
     };
-    add('default', 'Grafite & Ambra (predefinita)');
+    add('default', t('s.defaultSkin'));
     for (const s of await this.api.listSkins()) add(s.id, s.name);
     sel.value = this.currentSkinId();
     const deck = document.querySelector('.deck') as HTMLElement;
@@ -166,7 +162,7 @@ export class SkinEditor {
     for (const f of SKIN_FONTS) {
       const o = document.createElement('option');
       o.value = f;
-      o.textContent = FONT_LABELS[f];
+      o.textContent = fontLabel(f);
       font.append(o);
     }
     const grid = $('edColors');
@@ -174,7 +170,7 @@ export class SkinEditor {
       const row = document.createElement('label');
       row.className = 'ed-color';
       const name = document.createElement('span');
-      name.textContent = LABELS[k];
+      name.textContent = label(k);
       const input = document.createElement('input');
       input.type = 'color';
       const hex = document.createElement('code');
@@ -192,14 +188,14 @@ export class SkinEditor {
       const row = document.createElement('div');
       row.className = 'ed-image';
       const name = document.createElement('span');
-      name.textContent = IMAGE_LABELS[key];
+      name.textContent = imageLabel(key);
       const thumb = document.createElement('img');
       thumb.id = `edImg-${key}`;
       thumb.alt = '';
       thumb.hidden = true;
       const pick = document.createElement('button');
       pick.className = 'toggle';
-      pick.textContent = 'SCEGLI\u2026';
+      pick.textContent = t('ed.pick');
       pick.addEventListener('click', async () => {
         const url = await this.api.editorPickImage();
         if (!url) return;
@@ -210,7 +206,7 @@ export class SkinEditor {
       const clear = document.createElement('button');
       clear.className = 'toggle';
       clear.textContent = '\u2715';
-      clear.title = 'Rimuovi immagine';
+      clear.title = t('ed.removeImage');
       clear.addEventListener('click', () => {
         delete this.draft.images[key];
         this.syncInputs();

@@ -28,6 +28,7 @@ import { cleanText } from '../shared/validate';
 import { TsAudioDemuxer, detectSegmentFormat, parseHls, pickVariant, stripId3, type SegmentFormat } from '../shared/hls';
 import { safeFetch } from './net-safe';
 import { dataDir, writeFileAtomic } from './store';
+import { t } from '../shared/i18n';
 
 export interface RadioInfo {
   token: string;
@@ -62,9 +63,9 @@ const safeLookup: LookupFunction = (hostname, options, callback) => {
     const cb = callback as (e: NodeJS.ErrnoException | null, a: string | dns.LookupAddress[], f?: number) => void;
     if (err) return cb(err, '');
     const list = addresses as dns.LookupAddress[];
-    if (!list.length) return cb(new Error('Nessun indirizzo'), '');
+    if (!list.length) return cb(new Error(t('radio.noAddress')), '');
     if (!allowLocal() && list.some((a) => isPrivateIp(a.address))) {
-      return cb(Object.assign(new Error('Indirizzo della rete locale bloccato'), { code: 'EBLOCKED' }), '');
+      return cb(Object.assign(new Error(t('radio.localBlocked')), { code: 'EBLOCKED' }), '');
     }
     if ((options as { all?: boolean }).all) return cb(null, list);
     return cb(null, list[0]!.address, list[0]!.family);
@@ -106,19 +107,19 @@ function request(rawUrl: string, timeoutMs = 12000, hops = 0): Promise<{ res: ht
       },
       timeout: timeoutMs,
     });
-    req.on('timeout', () => req.destroy(new Error('Il server della radio non risponde')));
+    req.on('timeout', () => req.destroy(new Error(t('radio.timeout'))));
     req.on('error', (e) => reject(e));
     req.on('response', (res) => {
       const status = res.statusCode ?? 0;
       if (status >= 300 && status < 400 && res.headers.location) {
         res.resume();
         req.destroy();
-        if (hops >= 5) return reject(new Error('Troppi reindirizzamenti'));
+        if (hops >= 5) return reject(new Error(t('radio.tooManyRedirects')));
         let next: string;
         try {
           next = new URL(res.headers.location, url).toString();
         } catch {
-          return reject(new Error('Reindirizzamento non valido'));
+          return reject(new Error(t('radio.badRedirect')));
         }
         request(next, timeoutMs, hops + 1).then(resolve, reject);
         return;
@@ -126,7 +127,7 @@ function request(rawUrl: string, timeoutMs = 12000, hops = 0): Promise<{ res: ht
       if (status < 200 || status >= 300) {
         res.resume();
         req.destroy();
-        return reject(new Error(`Il server ha risposto con errore ${status}`));
+        return reject(new Error(t('radio.httpError', { status })));
       }
       resolve({ res, req, url: url.toString() });
     });
@@ -146,7 +147,7 @@ function readLimitedBuf(res: http.IncomingMessage, max: number): Promise<Buffer>
       size += c.length;
       if (size > max) {
         res.destroy();
-        reject(new Error('Playlist troppo grande'));
+        reject(new Error(t('radio.playlistTooBig')));
         return;
       }
       chunks.push(c);
@@ -158,16 +159,16 @@ function readLimitedBuf(res: http.IncomingMessage, max: number): Promise<Buffer>
 
 /** Apre una stazione: risolve eventuali playlist, controlla che sia davvero audio e registra un token. */
 export async function openStation(rawUrl: unknown, nameHint: unknown, depth = 0): Promise<RadioInfo> {
-  if (typeof rawUrl !== 'string') throw new Error('Indirizzo non valido');
+  if (typeof rawUrl !== 'string') throw new Error(t('radio.badUrl'));
   const { res, req, url } = await request(rawUrl);
   const ct = String(res.headers['content-type'] ?? '');
   if (isPlaylistType(ct, url)) {
     const text = await readLimited(res, 256 * 1024);
     req.destroy();
     if (isHlsPlaylist(text)) return openHls(url, text, nameHint);
-    if (depth >= 2) throw new Error('Playlist annidate troppo in profondità');
+    if (depth >= 2) throw new Error(t('radio.nested'));
     const candidates = parseStreamPlaylist(text);
-    if (!candidates.length) throw new Error('La playlist non contiene indirizzi di stream validi');
+    if (!candidates.length) throw new Error(t('radio.emptyPlaylist'));
     let lastErr: unknown = null;
     for (const c of candidates.slice(0, 5)) {
       try {
@@ -176,13 +177,13 @@ export async function openStation(rawUrl: unknown, nameHint: unknown, depth = 0)
         lastErr = e;
       }
     }
-    throw lastErr instanceof Error ? lastErr : new Error('Nessuno stream raggiungibile nella playlist');
+    throw lastErr instanceof Error ? lastErr : new Error(t('radio.noReachable'));
   }
   const type = normalizeAudioType(ct);
   req.destroy();
   res.destroy();
   if (!type) {
-    throw new Error(ct.startsWith('text/html') ? 'Il link porta a una pagina web, non a uno stream audio' : 'Il link non è uno stream audio supportato');
+    throw new Error(ct.startsWith('text/html') ? t('radio.webPage') : t('radio.notAudio'));
   }
   const icyName = cleanText(String(res.headers['icy-name'] ?? ''), 120);
   const br = Number(String(res.headers['icy-br'] ?? '').split(',')[0]);
@@ -237,23 +238,23 @@ async function openHls(firstUrl: string, firstText: string, nameHint: unknown): 
   let pl = parseHls(firstText, url);
   for (let i = 0; pl.kind === 'master' && i < 2; i++) {
     const v = pickVariant(pl);
-    if (!v) throw new Error('Lo stream HLS non contiene varianti riproducibili');
+    if (!v) throw new Error(t('radio.hlsNoVariant'));
     const r = await fetchText(v);
     url = r.url;
     pl = parseHls(r.text, url);
   }
-  if (pl.kind !== 'media') throw new Error('Playlist HLS non valida');
-  if (pl.encrypted) throw new Error('Questo stream HLS è cifrato (DRM) e non può essere riprodotto');
-  if (!pl.segments.length) throw new Error('Lo stream HLS non contiene segmenti');
+  if (pl.kind !== 'media') throw new Error(t('radio.hlsInvalid'));
+  if (pl.encrypted) throw new Error(t('radio.hlsEncrypted'));
+  if (!pl.segments.length) throw new Error(t('radio.hlsEmpty'));
   const probeUrl = pl.mapUrl ?? pl.segments[pl.segments.length - 1]!.url;
   const probe = await fetchBuf(probeUrl);
   const format = detectSegmentFormat(probe);
-  if (!format) throw new Error('Formato dei segmenti HLS non supportato');
+  if (!format) throw new Error(t('radio.hlsFormat'));
   let type: string = HLS_TYPES[format];
   if (format === 'ts') {
     const d = new TsAudioDemuxer();
     d.push(probe);
-    if (!d.codec) throw new Error('Nessuna traccia audio AAC/MP3 nello stream HLS');
+    if (!d.codec) throw new Error(t('radio.hlsNoAudio'));
     type = d.codec === 'mp3' ? 'audio/mpeg' : 'audio/aac';
   }
   const token = randomUUID();
@@ -415,7 +416,7 @@ export async function searchStations(query: unknown, countryCode: unknown): Prom
       continue;
     }
   }
-  throw new Error('Il catalogo Radio Browser non è raggiungibile in questo momento');
+  throw new Error(t('radio.catalogDown'));
 }
 
 // ------------------------------------------------------------- preferiti

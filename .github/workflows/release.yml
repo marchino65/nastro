@@ -1,6 +1,6 @@
-# Compila Nastro per Windows e allega installer + zip portatile alla release
+# Compila Nastro per Windows e macOS e allega i file alla release
 # quando si pubblica una release su GitHub (Releases -> Draft a new release).
-name: Release Windows
+name: Release
 
 on:
   release:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 jobs:
-  build:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +32,48 @@ jobs:
           tag_name: ${{ github.event.release.tag_name }}
           files: |
             release/*.exe
-            release/*.zip
+            release/*-win.zip
             release/examples/skin/*.nastroskin
             release/examples/*.nastroplugin
+      - name: Conserva i file (avvio manuale)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nastro-windows
+          path: |
+            release/*.exe
+            release/*-win.zip
+          retention-days: 7
+
+  macos:
+    runs-on: macos-latest
+    env:
+      # Nessun certificato Apple: firma "ad-hoc" (necessaria per i Mac con chip Apple).
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx electron-builder --mac dmg zip --x64 --arm64 --publish never
+      - name: Pubblica la release
+        if: github.event_name == 'release'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.release.tag_name }}
+          files: |
+            release/*.dmg
+            release/*-mac-*.zip
+      - name: Conserva i file (avvio manuale)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: nastro-mac
+          path: |
+            release/*.dmg
+            release/*-mac-*.zip
+          retention-days: 7

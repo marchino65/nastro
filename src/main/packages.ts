@@ -12,16 +12,17 @@ import { ID_RE, isPlainObject, validatePluginManifest, validateSkinManifest } fr
 import { readZipSafely } from './archive';
 import { sanitizeImage, toDataUrl } from './image-safe';
 import { dataDir, loadSettings, saveSettings } from './store';
+import { t } from '../shared/i18n';
 
 const MAX_PACKAGE_BYTES = 20 * 1024 * 1024;
 const MAX_PLUGIN_JS_BYTES = 512 * 1024;
 
 function parseJsonBuffer(buf: Buffer | undefined, what: string): unknown {
-  if (!buf) throw new Error(`${what} mancante nel pacchetto`);
+  if (!buf) throw new Error(t('pkg.missingFile', { file: what }));
   try {
     return JSON.parse(buf.toString('utf8'));
   } catch {
-    throw new Error(`${what} non è JSON valido`);
+    throw new Error(t('pkg.badJson', { file: what }));
   }
 }
 
@@ -33,7 +34,7 @@ async function pickPackage(win: BrowserWindow, title: string, ext: string): Prom
   });
   if (r.canceled || !r.filePaths[0]) return null;
   const st = await fs.stat(r.filePaths[0]);
-  if (!st.isFile() || st.size > MAX_PACKAGE_BYTES) throw new Error('Pacchetto troppo grande o non valido');
+  if (!st.isFile() || st.size > MAX_PACKAGE_BYTES) throw new Error(t('pkg.tooBig'));
   return fs.readFile(r.filePaths[0]);
 }
 
@@ -57,7 +58,7 @@ async function commitDir(kind: 'skins' | 'plugins', id: string, files: Record<st
 async function confirm(win: BrowserWindow, message: string, detail: string, okLabel: string): Promise<boolean> {
   const r = await dialog.showMessageBox(win, {
     type: 'warning',
-    buttons: [okLabel, 'Annulla'],
+    buttons: [okLabel, t('dlg.cancel')],
     defaultId: 1,
     cancelId: 1,
     noLink: true,
@@ -72,9 +73,9 @@ async function confirm(win: BrowserWindow, message: string, detail: string, okLa
 /** Installa una o più skin scelte dall'utente (selezione multipla). Ritorna l'ultima installata. */
 export async function installSkins(win: BrowserWindow): Promise<SkinSummary | null> {
   const r = await dialog.showOpenDialog(win, {
-    title: 'Skin Nastro',
+    title: t('dlg.skinFilter'),
     properties: ['openFile', 'multiSelections'],
-    filters: [{ name: 'Skin Nastro', extensions: ['nastroskin', 'zip'] }],
+    filters: [{ name: t('dlg.skinFilter'), extensions: ['nastroskin', 'zip'] }],
   });
   if (r.canceled || !r.filePaths.length) return null;
   let last: SkinSummary | null = null;
@@ -82,13 +83,13 @@ export async function installSkins(win: BrowserWindow): Promise<SkinSummary | nu
   for (const file of r.filePaths.slice(0, 200)) {
     try {
       const st = await fs.stat(file);
-      if (!st.isFile() || st.size > MAX_PACKAGE_BYTES) throw new Error('pacchetto troppo grande o non valido');
+      if (!st.isFile() || st.size > MAX_PACKAGE_BYTES) throw new Error(t('pkg.tooBig'));
       last = (await installSkinFromBuffer(win, await fs.readFile(file))) ?? last;
     } catch (err) {
-      errors.push(`${path.basename(file)}: ${err instanceof Error ? err.message : 'errore'}`);
+      errors.push(`${path.basename(file)}: ${err instanceof Error ? err.message : t('pkg.error')}`);
     }
   }
-  if (errors.length) dialog.showErrorBox('Alcune skin non sono state installate', errors.slice(0, 20).join('\n'));
+  if (errors.length) dialog.showErrorBox(t('pkg.someSkinsFailed'), errors.slice(0, 20).join('\n'));
   return last;
 }
 
@@ -101,16 +102,16 @@ export async function installSkinFromBuffer(win: BrowserWindow, buf: Buffer): Pr
     const fileName = manifest.images[key];
     if (!fileName) continue;
     const raw = files.get(fileName);
-    if (!raw) throw new Error(`Immagine mancante nel pacchetto: ${fileName}`);
+    if (!raw) throw new Error(t('pkg.imageMissing', { file: fileName }));
     const clean = sanitizeImage(raw, { maxInputBytes: 4 * 1024 * 1024, maxSide: 1024, output: 'png' });
-    if (!clean) throw new Error(`Immagine non valida: ${fileName}`);
+    if (!clean) throw new Error(t('pkg.imageInvalid', { file: fileName }));
     out[`${key}.png`] = clean;
     storedImages[key] = `${key}.png`;
   }
   out['skin.json'] = JSON.stringify({ ...manifest, images: storedImages }, null, 2);
   try {
     await fs.access(dataDir('skins', manifest.id));
-    const ok = await confirm(win, `La skin "${manifest.name}" è già installata.`, 'Vuoi sostituirla con questa versione?', 'Sostituisci');
+    const ok = await confirm(win, t('pkg.skinExists', { name: manifest.name }), t('pkg.replaceQ'), t('pkg.replace'));
     if (!ok) return null;
   } catch {
     // non installata
@@ -161,7 +162,7 @@ export const getSkin = readStoredSkin;
 
 export async function removeSkin(win: BrowserWindow, id: string): Promise<boolean> {
   if (!ID_RE.test(id)) return false;
-  const ok = await confirm(win, 'Rimuovere la skin?', `La skin "${id}" verrà eliminata.`, 'Rimuovi');
+  const ok = await confirm(win, t('pkg.removeSkinQ'), t('pkg.removeSkinDetail', { id }), t('pkg.remove'));
   if (!ok) return false;
   await fs.rm(dataDir('skins', id), { recursive: true, force: true });
   return true;
@@ -174,23 +175,20 @@ function sha256(data: Buffer | string): string {
 }
 
 export async function installPlugin(win: BrowserWindow): Promise<PluginSummary | null> {
-  const buf = await pickPackage(win, 'Plugin Nastro', 'nastroplugin');
+  const buf = await pickPackage(win, t('dlg.pluginFilter'), 'nastroplugin');
   if (!buf) return null;
   const files = await readZipSafely(buf);
   const manifest = validatePluginManifest(parseJsonBuffer(files.get('manifest.json'), 'manifest.json'));
   const code = files.get('plugin.js');
-  if (!code || code.length === 0) throw new Error('plugin.js mancante');
-  if (code.length > MAX_PLUGIN_JS_BYTES) throw new Error('plugin.js troppo grande');
+  if (!code || code.length === 0) throw new Error(t('pkg.pluginJsMissing'));
+  if (code.length > MAX_PLUGIN_JS_BYTES) throw new Error(t('pkg.pluginJsTooBig'));
   const text = new TextDecoder('utf-8', { fatal: true }).decode(code); // lancia se non è UTF-8 valido
 
   const ok = await confirm(
     win,
-    `Installare il plugin "${manifest.name}" ${manifest.version}?`,
-    `Autore: ${manifest.author || 'sconosciuto'}\n${manifest.description}\n\n` +
-      'Il codice del plugin verrà eseguito in una sandbox senza accesso a file, rete o al resto dell\'app, ' +
-      'ma installa solo plugin di cui ti fidi. Il plugin resterà disattivato finché non lo attivi.\n\n' +
-      `SHA-256: ${sha256(code)}`,
-    'Installa',
+    t('pkg.installPluginQ', { name: manifest.name, version: manifest.version }),
+    t('pkg.pluginDetail', { author: manifest.author || t('pkg.unknownAuthor'), description: manifest.description, sha: sha256(code) }),
+    t('pkg.install'),
   );
   if (!ok) return null;
   await commitDir('plugins', manifest.id, {
@@ -241,7 +239,7 @@ export async function setPluginEnabled(win: BrowserWindow, id: string, enabled: 
   if (enabled && !s.enabledPlugins.includes(id)) {
     // Il consenso è chiesto dal processo main con una finestra nativa:
     // un renderer compromesso non può attivare plugin di nascosto.
-    const ok = await confirm(win, `Attivare il plugin "${m.name}"?`, 'Il plugin verrà eseguito in una sandbox isolata (Web Worker senza rete, file o DOM).', 'Attiva');
+    const ok = await confirm(win, t('pkg.enablePluginQ', { name: m.name }), t('pkg.enablePluginDetail'), t('pkg.enable'));
     if (!ok) return false;
     s.enabledPlugins.push(id);
   } else if (!enabled) {
@@ -271,7 +269,7 @@ export async function getPluginCode(id: string): Promise<string | null> {
 export async function removePlugin(win: BrowserWindow, id: string): Promise<boolean> {
   const m = await readPluginManifest(id);
   if (!m) return false;
-  const ok = await confirm(win, `Rimuovere il plugin "${m.name}"?`, 'Il plugin verrà eliminato dal disco.', 'Rimuovi');
+  const ok = await confirm(win, t('pkg.removePluginQ', { name: m.name }), t('pkg.removePluginDetail'), t('pkg.remove'));
   if (!ok) return false;
   await setPluginEnabled(win, id, false);
   await fs.rm(dataDir('plugins', id), { recursive: true, force: true });

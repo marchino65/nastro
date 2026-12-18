@@ -1,6 +1,7 @@
 // Funzioni pure per la radio web (senza Electron): validazione URL, IP privati,
 // parsing di playlist M3U/PLS, metadati ICY e dati del catalogo Radio Browser. Testate in test/radio.test.ts.
 import { cleanText, isPlainObject } from './validate';
+import { t } from './i18n';
 
 export interface Station {
   name: string;
@@ -45,25 +46,25 @@ export function isPrivateIp(ip: string): boolean {
  * viene ricontrollata al momento della connessione (contro il DNS rebinding).
  */
 export function validateStreamUrl(raw: string): { ok: true; url: URL } | { ok: false; reason: string } {
-  if (typeof raw !== 'string' || raw.length > 2000) return { ok: false, reason: 'Indirizzo non valido' };
+  if (typeof raw !== 'string' || raw.length > 2000) return { ok: false, reason: t('radio.badUrl') };
   let u: URL;
   try {
     u = new URL(raw.trim());
   } catch {
-    return { ok: false, reason: 'Indirizzo non valido' };
+    return { ok: false, reason: t('radio.badUrl') };
   }
-  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, reason: 'Sono ammessi solo indirizzi http:// o https://' };
-  if (u.username || u.password) return { ok: false, reason: 'Gli indirizzi con nome utente e password non sono ammessi' };
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return { ok: false, reason: t('radio.onlyHttp') };
+  if (u.username || u.password) return { ok: false, reason: t('radio.noCredentials') };
   const host = u.hostname.toLowerCase().replace(/\.$/, '');
-  if (!host) return { ok: false, reason: 'Indirizzo non valido' };
+  if (!host) return { ok: false, reason: t('radio.badUrl') };
   if (host === 'localhost' || host.endsWith('.localhost') || /\.(local|lan|home|internal|intranet|corp|home\.arpa)$/.test(host) || !host.includes('.') && !host.includes(':')) {
-    return { ok: false, reason: 'Gli indirizzi della rete locale non sono ammessi' };
+    return { ok: false, reason: t('radio.noLocal') };
   }
   const literal = host.replace(/^\[|\]$/g, '');
   if ((/^[\d.]+$/.test(literal) || literal.includes(':')) && isPrivateIp(literal)) {
-    return { ok: false, reason: 'Gli indirizzi della rete locale non sono ammessi' };
+    return { ok: false, reason: t('radio.noLocal') };
   }
-  if (/^\d+$/.test(literal) || /^0x/i.test(literal)) return { ok: false, reason: 'Indirizzo non valido' };
+  if (/^\d+$/.test(literal) || /^0x/i.test(literal)) return { ok: false, reason: t('radio.badUrl') };
   u.hash = '';
   return { ok: true, url: u };
 }

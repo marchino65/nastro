@@ -5,9 +5,9 @@ const COLOR_RE = /^#(?:[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const PNG_DATA_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
 
 const FONTS: Record<string, string> = {
-  pixel: '"Lucida Console", Consolas, "Courier New", monospace',
-  mono: 'Consolas, "Courier New", monospace',
-  sans: '"Segoe UI", Tahoma, Verdana, sans-serif',
+  pixel: '"Lucida Console", Consolas, Menlo, Monaco, "Courier New", monospace',
+  mono: 'Consolas, Menlo, "SF Mono", "Courier New", monospace',
+  sans: '"Segoe UI", -apple-system, "Helvetica Neue", Tahoma, Verdana, sans-serif',
   serif: 'Georgia, "Times New Roman", serif',
 };
 

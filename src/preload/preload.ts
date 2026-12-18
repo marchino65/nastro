@@ -1,7 +1,9 @@
 // Preload: espone al renderer un'API minima e tipizzata tramite contextBridge.
 // Nessun accesso diretto a ipcRenderer, Node o al filesystem.
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
-import type { NastroApi, Settings, SkinDraft, StationInfo } from '../shared/types';
+import type { NastroApi, PlayerCommand, PlayerState, Settings, SkinDraft, StationInfo } from '../shared/types';
+
+const COMMANDS: readonly PlayerCommand[] = ['toggle', 'stop', 'next', 'prev', 'mini'];
 
 const TOKEN_RE = /^[0-9a-f-]{36}$/;
 
@@ -53,6 +55,24 @@ const api: NastroApi = {
   windowClose: () => ipcRenderer.send('win:close'),
   setAlwaysOnTop: (on: boolean) => ipcRenderer.send('win:alwaysOnTop', on === true),
   showError: (message: string) => ipcRenderer.send('ui:error', String(message).slice(0, 300)),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  openReleasePage: () => ipcRenderer.send('update:openPage'),
+  onUpdateProgress: (cb: (pct: number) => void) => {
+    ipcRenderer.removeAllListeners('update:progress');
+    ipcRenderer.on('update:progress', (_e, pct: unknown) => {
+      if (typeof pct === 'number' && Number.isFinite(pct)) cb(Math.max(0, Math.min(100, Math.round(pct))));
+    });
+  },
+  setMiniMode: (on: boolean) => ipcRenderer.send('win:mini', on === true),
+  onPlayerCommand: (cb: (cmd: PlayerCommand) => void) => {
+    ipcRenderer.removeAllListeners('player:command');
+    ipcRenderer.on('player:command', (_e, cmd: unknown) => {
+      if (COMMANDS.includes(cmd as PlayerCommand)) cb(cmd as PlayerCommand);
+    });
+  },
+  reportPlayerState: (state: PlayerState) =>
+    ipcRenderer.send('player:state', { title: String(state.title).slice(0, 200), playing: state.playing === true }),
 };
 
 contextBridge.exposeInMainWorld('nastro', Object.freeze(api));

@@ -2,6 +2,7 @@
 // MPEG-TS in audio "puro" (AAC ADTS o MP3) e lettura dei tag ID3 con il titolo in onda.
 // Funzioni pure, testate in test/hls.test.ts.
 import { cleanText } from './validate';
+import { t } from './i18n';
 
 export interface HlsVariant {
   url: string;
@@ -40,7 +41,7 @@ function resolve(ref: string, base: string): string | null {
 
 export function parseHls(text: string, baseUrl: string): HlsPlaylist {
   const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).map((l) => l.trim()).filter(Boolean).slice(0, 5000);
-  if (lines[0] !== '#EXTM3U') throw new Error('Playlist HLS non valida');
+  if (lines[0] !== '#EXTM3U') throw new Error(t('radio.hlsInvalid'));
   if (lines.some((l) => l.startsWith('#EXT-X-STREAM-INF'))) {
     const variants: HlsVariant[] = [];
     const audioRenditions: string[] = [];

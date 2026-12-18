@@ -1,8 +1,8 @@
 {
   "name": "nastro-player",
   "productName": "Nastro",
-  "version": "1.1.1",
-  "description": "Nastro - lettore musicale desktop in stile retr\u00f2, con skin, plugin in sandbox, equalizzatore a 10 bande e copertine dal web.",
+  "version": "2.0.0",
+  "description": "Nastro - lettore musicale desktop in stile retrò, con skin, plugin in sandbox, equalizzatore a 10 bande e copertine dal web.",
   "main": "dist/main.js",
   "license": "PolyForm-Noncommercial-1.0.0",
   "private": true,
@@ -13,7 +13,8 @@
     "start": "npm run build && electron .",
     "pack:examples": "node scripts/pack-examples.mjs",
     "dist": "npm run build && electron-builder --win",
-    "dist:zip": "npm run build && electron-builder --win zip"
+    "dist:zip": "npm run build && electron-builder --win zip",
+    "dist:mac": "npm run build && electron-builder --mac"
   },
   "devDependencies": {
     "@types/node": "^22.0.0",
@@ -47,13 +48,15 @@
       "enableNodeCliInspectArguments": false,
       "enableEmbeddedAsarIntegrityValidation": true,
       "onlyLoadAppFromAsar": true,
-      "grantFileProtocolExtraPrivileges": false
+      "grantFileProtocolExtraPrivileges": false,
+      "resetAdHocDarwinSignature": true
     },
     "win": {
       "target": [
         "nsis",
         "zip"
-      ]
+      ],
+      "icon": "build/icon.png"
     },
     "nsis": {
       "oneClick": false,
@@ -71,7 +74,35 @@
         "from": "dist/THIRD_PARTY_NOTICES.txt",
         "to": "THIRD_PARTY_NOTICES.txt"
       }
-    ]
+    ],
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "category": "public.app-category.music",
+      "icon": "build/icon.png",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "artifactName": "Nastro-${version}-mac-${arch}.${ext}",
+      "darkModeSupport": true
+    },
+    "dmg": {
+      "title": "Nastro ${version}",
+      "artifactName": "Nastro-${version}-mac-${arch}.${ext}"
+    }
   },
   "author": "marchino65"
 }

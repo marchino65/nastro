@@ -1,4 +1,5 @@
 // Validatori puri (senza Electron) — testati in test/*.test.ts.
+import { isAllowedUpdateUrl } from './update';
 import {
   DEFAULT_SETTINGS,
   EQ_MAX_DB,
@@ -11,6 +12,7 @@ import {
   type SkinFont,
   type SkinImageKey,
 } from './types';
+import { t } from './i18n';
 
 export const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const COLOR_RE = /^#(?:[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -57,6 +59,11 @@ export function sanitizeSettings(raw: unknown): Settings {
     repeat: raw.repeat === 'all' || raw.repeat === 'one' ? raw.repeat : 'off',
     alwaysOnTop: typeof raw.alwaysOnTop === 'boolean' ? raw.alwaysOnTop : false,
     enabledPlugins: plugins,
+    checkUpdates: typeof raw.checkUpdates === 'boolean' ? raw.checkUpdates : d.checkUpdates,
+    tray: typeof raw.tray === 'boolean' ? raw.tray : d.tray,
+    closeToTray: typeof raw.closeToTray === 'boolean' ? raw.closeToTray : d.closeToTray,
+    miniMode: typeof raw.miniMode === 'boolean' ? raw.miniMode : d.miniMode,
+    language: raw.language === 'it' || raw.language === 'en' ? raw.language : 'auto',
   };
 }
 
@@ -72,31 +79,31 @@ export interface SkinManifest {
 
 /** Valida skin.json. Ritorna il manifest normalizzato oppure lancia un Error con messaggio leggibile. */
 export function validateSkinManifest(raw: unknown): SkinManifest {
-  if (!isPlainObject(raw)) throw new Error('skin.json non è un oggetto JSON');
+  if (!isPlainObject(raw)) throw new Error(t('man.skinNotObject'));
   const allowed = new Set(['id', 'name', 'author', 'version', 'font', 'colors', 'images', '$schema']);
-  for (const k of Object.keys(raw)) if (!allowed.has(k)) throw new Error(`Campo non ammesso in skin.json: ${k.slice(0, 40)}`);
-  if (typeof raw.id !== 'string' || !ID_RE.test(raw.id) || raw.id === 'default') throw new Error('id skin non valido (a-z, 0-9, -)');
+  for (const k of Object.keys(raw)) if (!allowed.has(k)) throw new Error(t('man.skinField', { field: k.slice(0, 40) }));
+  if (typeof raw.id !== 'string' || !ID_RE.test(raw.id) || raw.id === 'default') throw new Error(t('man.skinId'));
   const name = cleanText(raw.name, 60);
-  if (!name) throw new Error('nome skin mancante');
+  if (!name) throw new Error(t('man.skinName'));
   const version = typeof raw.version === 'string' && VERSION_RE.test(raw.version) ? raw.version : '';
-  if (!version) throw new Error('version deve essere nel formato x.y.z');
+  if (!version) throw new Error(t('man.version'));
   const font = (SKIN_FONTS as readonly string[]).includes(raw.font as string) ? (raw.font as SkinFont) : 'pixel';
 
   const colors: Partial<Record<SkinColorKey, string>> = {};
   if (raw.colors !== undefined) {
-    if (!isPlainObject(raw.colors)) throw new Error('colors deve essere un oggetto');
+    if (!isPlainObject(raw.colors)) throw new Error(t('man.colorsObject'));
     for (const [k, v] of Object.entries(raw.colors)) {
-      if (!(SKIN_COLOR_KEYS as readonly string[]).includes(k)) throw new Error(`Colore sconosciuto: ${k.slice(0, 40)}`);
-      if (typeof v !== 'string' || !COLOR_RE.test(v)) throw new Error(`Colore non valido per ${k}: usare #rrggbb`);
+      if (!(SKIN_COLOR_KEYS as readonly string[]).includes(k)) throw new Error(t('man.colorUnknown', { key: k.slice(0, 40) }));
+      if (typeof v !== 'string' || !COLOR_RE.test(v)) throw new Error(t('man.colorInvalid', { key: k }));
       colors[k as SkinColorKey] = v.toLowerCase();
     }
   }
   const images: Partial<Record<SkinImageKey, string>> = {};
   if (raw.images !== undefined) {
-    if (!isPlainObject(raw.images)) throw new Error('images deve essere un oggetto');
+    if (!isPlainObject(raw.images)) throw new Error(t('man.imagesObject'));
     for (const [k, v] of Object.entries(raw.images)) {
-      if (!(SKIN_IMAGE_KEYS as readonly string[]).includes(k)) throw new Error(`Immagine sconosciuta: ${k.slice(0, 40)}`);
-      if (typeof v !== 'string' || !IMAGE_FILE_RE.test(v)) throw new Error(`Nome file immagine non valido per ${k}`);
+      if (!(SKIN_IMAGE_KEYS as readonly string[]).includes(k)) throw new Error(t('man.imageUnknown', { key: k.slice(0, 40) }));
+      if (typeof v !== 'string' || !IMAGE_FILE_RE.test(v)) throw new Error(t('man.imageFile', { key: k }));
       images[k as SkinImageKey] = v;
     }
   }
@@ -114,16 +121,16 @@ export interface PluginManifest {
 }
 
 export function validatePluginManifest(raw: unknown): PluginManifest {
-  if (!isPlainObject(raw)) throw new Error('manifest.json non è un oggetto JSON');
+  if (!isPlainObject(raw)) throw new Error(t('man.pluginNotObject'));
   const allowed = new Set(['id', 'name', 'author', 'version', 'description', 'type', 'main', 'apiVersion', '$schema']);
-  for (const k of Object.keys(raw)) if (!allowed.has(k)) throw new Error(`Campo non ammesso nel manifest: ${k.slice(0, 40)}`);
-  if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) throw new Error('id plugin non valido (a-z, 0-9, -)');
+  for (const k of Object.keys(raw)) if (!allowed.has(k)) throw new Error(t('man.pluginField', { field: k.slice(0, 40) }));
+  if (typeof raw.id !== 'string' || !ID_RE.test(raw.id)) throw new Error(t('man.pluginId'));
   const name = cleanText(raw.name, 60);
-  if (!name) throw new Error('nome plugin mancante');
-  if (typeof raw.version !== 'string' || !VERSION_RE.test(raw.version)) throw new Error('version deve essere x.y.z');
-  if (raw.type !== 'visualizer') throw new Error('Tipo plugin non supportato (solo "visualizer")');
-  if (raw.main !== undefined && raw.main !== 'plugin.js') throw new Error('main deve essere "plugin.js"');
-  if (raw.apiVersion !== undefined && raw.apiVersion !== 1) throw new Error('apiVersion non supportata');
+  if (!name) throw new Error(t('man.pluginName'));
+  if (typeof raw.version !== 'string' || !VERSION_RE.test(raw.version)) throw new Error(t('man.version'));
+  if (raw.type !== 'visualizer') throw new Error(t('man.pluginType'));
+  if (raw.main !== undefined && raw.main !== 'plugin.js') throw new Error(t('man.pluginMain'));
+  if (raw.apiVersion !== undefined && raw.apiVersion !== 1) throw new Error(t('man.apiVersion'));
   return {
     id: raw.id,
     name,
@@ -188,7 +195,7 @@ export function isAllowedCoverUrl(raw: string): boolean {
 
 /** Servizi web usati dal main: copertine + catalogo Radio Browser (solo HTTPS). */
 export function isAllowedServiceUrl(raw: string): boolean {
-  if (isAllowedCoverUrl(raw)) return true;
+  if (isAllowedCoverUrl(raw) || isAllowedUpdateUrl(raw)) return true;
   try {
     const u = new URL(raw);
     return u.protocol === 'https:' && !u.username && !u.password && (!u.port || u.port === '443') && /^[a-z0-9-]+\.api\.radio-browser\.info$/.test(u.hostname);
